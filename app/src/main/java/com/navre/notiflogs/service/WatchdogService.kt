@@ -77,11 +77,13 @@ class WatchdogService : Service() {
             if (!enabled) {
                 RuntimeLogger.w(this, TAG, L.t("Akses notification listener belum aktif", "Notification listener access is not enabled"))
             } else if (prefs.keepAliveEnabled && prefs.aggressiveSelfHeal) {
-                val staleListener = prefs.lastListenerConnectedAt == 0L || now - prefs.lastListenerConnectedAt > LISTENER_STALE_MS
-                if (staleListener) {
-                    requestListenerRebind(this)
+                val inStartupGrace = now - prefs.lastWatchdogStartAt < STARTUP_GRACE_MS
+                val inCooldown = now - prefs.lastSelfHealAt < SELF_HEAL_COOLDOWN_MS
+                if (!NotificationCaptureService.isListenerConnected() && !inStartupGrace && !inCooldown) {
+                    // lastSelfHealAt = waktu percobaan terakhir; requestRebind tidak mengembalikan hasil.
                     prefs.lastSelfHealAt = now
-                    RuntimeLogger.w(this, TAG, L.t("Self-heal: requestRebind listener karena koneksi listener terlihat stale ($reason)", "Self-heal: requestRebind because listener connection looks stale ($reason)"))
+                    requestListenerRebind(this)
+                    RuntimeLogger.w(this, TAG, L.t("Self-heal: listener tidak tersambung, requestRebind ($reason)", "Self-heal: listener not connected, requestRebind ($reason)"))
                 }
             }
 
@@ -135,7 +137,8 @@ class WatchdogService : Service() {
         private const val NOTIF_ID = 4207
         private const val TICK_MS = 30_000L
         private const val HEARTBEAT_MS = 10L * 60L * 1000L
-        private const val LISTENER_STALE_MS = 6L * 60L * 1000L
+        private const val SELF_HEAL_COOLDOWN_MS = 2L * 60L * 1000L
+        private const val STARTUP_GRACE_MS = 60_000L
         const val ACTION_FORCE_HEALTH_CHECK = "com.navre.notiflogs.FORCE_HEALTH_CHECK"
 
         fun start(context: Context) {
