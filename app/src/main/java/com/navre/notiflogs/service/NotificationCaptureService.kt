@@ -22,6 +22,7 @@ class NotificationCaptureService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        connected = true
         prefs.lastListenerConnectedAt = System.currentTimeMillis()
         WatchdogService.scheduleHealthCheck(this)
         RuntimeLogger.i(this, TAG, L.t("Notification listener tersambung", "Notification listener connected"))
@@ -38,6 +39,7 @@ class NotificationCaptureService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        connected = false
         prefs.lastListenerDisconnectedAt = System.currentTimeMillis()
         WatchdogService.scheduleHealthCheck(this, 60_000L)
         RuntimeLogger.w(this, TAG, L.t("Notification listener terputus; coba rebind saat sistem mengizinkan", "Notification listener disconnected; will rebind when system allows"))
@@ -60,7 +62,19 @@ class NotificationCaptureService : NotificationListenerService() {
         return START_STICKY
     }
 
+    override fun onDestroy() {
+        // Service bisa dihancurkan tanpa melewati onListenerDisconnected().
+        connected = false
+        super.onDestroy()
+    }
+
     companion object {
         private const val TAG = "NotifCapture"
+
+        // Keadaan koneksi listener saat ini (bukan waktu terakhir connect).
+        // Dibaca WatchdogService, ditulis hanya oleh service ini.
+        @Volatile private var connected = false
+
+        fun isListenerConnected(): Boolean = connected
     }
 }
