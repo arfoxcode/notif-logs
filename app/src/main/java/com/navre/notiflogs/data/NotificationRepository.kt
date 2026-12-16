@@ -178,37 +178,47 @@ class NotificationRepository(private val context: Context) {
         val where = if (query.isBlank()) {
             ""
         } else {
-            args += "%$query%"
-            args += "%$query%"
-            args += "%$query%"
-            args += "%$query%"
+            repeat(4) { args += "%$query%" }
             "WHERE title LIKE ? OR app_name LIKE ? OR text LIKE ? OR big_text LIKE ?"
         }
+        // Satu query untuk semua thread. Subquery "g" mengelompokkan lalu membatasi jumlah thread;
+        // JOIN mengambil baris TERBARU tiap thread lewat subquery berkorelasi yang memakai
+        // idx_notifications_thread (title, app_name, post_time). Menggantikan pola N+1 lama
+        // (1 query grup + 1 query per thread untuk teks terakhir).
+        // Sengaja tanpa window function: butuh SQLite 3.25+, sedangkan minSdk 26 hanya punya 3.18.
         val sql = """
-            SELECT
-                MAX(package_name) AS package_name,
-                app_name,
-                title,
-                COUNT(*) AS count_items,
-                MAX(post_time) AS last_time
-            FROM notifications
-            $where
-            GROUP BY title, app_name
-            ORDER BY last_time DESC
-            LIMIT $limit
+            SELECT n.package_name AS package_name,
+                   g.app_name AS app_name,
+                   g.title AS title,
+                   g.count_items AS count_items,
+                   g.last_time AS last_time,
+                   n.text AS last_text,
+                   n.big_text AS last_big_text
+            FROM (
+                SELECT app_name, title, COUNT(*) AS count_items, MAX(post_time) AS last_time
+                FROM notifications
+                $where
+                GROUP BY title, app_name
+                ORDER BY last_time DESC, title, app_name
+                LIMIT $limit
+            ) AS g
+            JOIN notifications AS n ON n.id = (
+                SELECT id FROM notifications
+                WHERE title = g.title AND app_name = g.app_name
+                ORDER BY post_time DESC, id DESC
+                LIMIT 1
+            )
+            ORDER BY g.last_time DESC, g.title, g.app_name
         """.trimIndent()
         db.rawQuery(sql, args.toTypedArray()).use { cursor ->
             while (cursor.moveToNext()) {
-                val pkg = cursor.s("package_name")
-                val app = cursor.s("app_name")
-                val title = cursor.s("title")
                 result += ThreadSummary(
-                    packageName = pkg,
-                    appName = app,
-                    title = title,
+                    packageName = cursor.s("package_name"),
+                    appName = cursor.s("app_name"),
+                    title = cursor.s("title"),
                     count = cursor.i("count_items"),
                     lastTime = cursor.l("last_time"),
-                    lastText = getLastText(app, title)
+                    lastText = cursor.s("last_text").ifBlank { cursor.s("last_big_text") }
                 )
             }
         }
@@ -511,16 +521,6 @@ class NotificationRepository(private val context: Context) {
             lines += if (sender.isNotBlank()) "$sender: $text" else text
         }
         return lines.joinToString("\n").take(4000)
-    }
-
-    private fun getLastText(appName: String, title: String): String {
-        db.rawQuery(
-            "SELECT text, big_text FROM notifications WHERE app_name = ? AND title = ? ORDER BY post_time DESC, id DESC LIMIT 1",
-            arrayOf(appName, title)
-        ).use { cursor ->
-            if (!cursor.moveToFirst()) return ""
-            return cursor.s("text").ifBlank { cursor.s("big_text") }
-        }
     }
 
     private fun getAppName(packageName: String): String {
