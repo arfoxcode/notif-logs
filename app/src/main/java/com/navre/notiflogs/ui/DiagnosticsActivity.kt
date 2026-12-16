@@ -1,5 +1,6 @@
 package com.navre.notiflogs.ui
 
+import com.navre.notiflogs.util.Bg
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -26,6 +27,7 @@ class DiagnosticsActivity : Activity() {
     private lateinit var prefs: AppPrefs
     private lateinit var root: LinearLayout
     private var lastDarkMode: Boolean = false
+    private val infoLoader = Bg.Loader<DiagnosticInfo>(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,11 +55,13 @@ class DiagnosticsActivity : Activity() {
     }
 
     private fun render() {
+        val listenerEnabled = WatchdogService.isNotificationAccessEnabled(this)
+        val batteryExempt = isIgnoringBatteryOptimizations()
+        infoLoader.load({ repo.getDiagnosticInfo(listenerEnabled, batteryExempt) }) { showInfo(it) }
+    }
+
+    private fun showInfo(info: DiagnosticInfo) {
         root.removeAllViews()
-        val info = repo.getDiagnosticInfo(
-            listenerEnabled = WatchdogService.isNotificationAccessEnabled(this),
-            batteryExempt = isIgnoringBatteryOptimizations()
-        )
 
         root.addView(titleRow(
             "Diagnostics",

@@ -1,5 +1,6 @@
 package com.navre.notiflogs.ui
 
+import com.navre.notiflogs.util.Bg
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
@@ -26,6 +27,7 @@ class RulesActivity : Activity() {
     private lateinit var modeCardText: TextView
     private lateinit var list: LinearLayout
     private var lastDarkMode: Boolean = false
+    private val rulesLoader = Bg.Loader<List<AppRule>>(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,8 +99,11 @@ class RulesActivity : Activity() {
     private fun renderRules() {
         modeCardText.text = if (prefs.whitelistMode) L.t("Whitelist aktif", "Whitelist active") else L.t("Blacklist aktif", "Blacklist active")
         if (!::list.isInitialized) return
+        rulesLoader.load({ repo.getObservedApps() }) { showRules(it) }
+    }
+
+    private fun showRules(apps: List<AppRule>) {
         list.removeAllViews()
-        val apps = repo.getObservedApps()
         if (apps.isEmpty()) {
             list.addView(emptyState(L.t("Belum ada aplikasi teramati.", "No observed apps yet.")))
             return
@@ -137,13 +142,13 @@ class RulesActivity : Activity() {
         })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(pillButton("Normal", Color.parseColor("#64748B")) {
-            repo.setRule(app.packageName, app.appName, AppRule.MODE_NORMAL); renderRules()
+            Bg.run { repo.setRule(app.packageName, app.appName, AppRule.MODE_NORMAL) }; renderRules()
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
         row.addView(pillButton("Allow", AppColors.green) {
-            repo.setRule(app.packageName, app.appName, AppRule.MODE_ALLOW); renderRules()
+            Bg.run { repo.setRule(app.packageName, app.appName, AppRule.MODE_ALLOW) }; renderRules()
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
         row.addView(pillButton("Block", AppColors.red) {
-            repo.setRule(app.packageName, app.appName, AppRule.MODE_BLOCK); renderRules()
+            Bg.run { repo.setRule(app.packageName, app.appName, AppRule.MODE_BLOCK) }; renderRules()
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) })
         card.addView(row)
         return card

@@ -1,5 +1,6 @@
 package com.navre.notiflogs.service
 
+import com.navre.notiflogs.util.Bg
 import android.content.Intent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -26,15 +27,18 @@ class NotificationCaptureService : NotificationListenerService() {
         prefs.lastListenerConnectedAt = System.currentTimeMillis()
         WatchdogService.scheduleHealthCheck(this)
         RuntimeLogger.i(this, TAG, L.t("Notification listener tersambung", "Notification listener connected"))
-        runCatching {
-            var inserted = 0
-            var scanned = 0
-            activeNotifications?.forEach { sbn ->
-                scanned++
-                if (repo.saveFromStatusBarNotification(sbn)) inserted++
-            }
-            RuntimeLogger.i(this, TAG, "Sync active notifications selesai: $inserted/$scanned tersimpan")
-        }.onFailure { RuntimeLogger.e(this, TAG, "Gagal sync active notifications", it) }
+        // Sync notifikasi aktif bisa banyak; kerjakan di thread database, bukan di main thread.
+        Bg.run {
+            runCatching {
+                var inserted = 0
+                var scanned = 0
+                activeNotifications?.forEach { sbn ->
+                    scanned++
+                    if (repo.saveFromStatusBarNotification(sbn)) inserted++
+                }
+                RuntimeLogger.i(this, TAG, "Sync active notifications selesai: $inserted/$scanned tersimpan")
+            }.onFailure { RuntimeLogger.e(this, TAG, "Gagal sync active notifications", it) }
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -47,10 +51,13 @@ class NotificationCaptureService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        runCatching {
-            val inserted = repo.saveFromStatusBarNotification(sbn)
-            if (inserted) RuntimeLogger.i(this, TAG, L.t("Notif dicatat dari ${sbn.packageName}", "Notification recorded from ${sbn.packageName}"))
-        }.onFailure { RuntimeLogger.e(this, TAG, "Gagal mencatat notification dari ${sbn.packageName}", it) }
+        // Callback ini berjalan di main thread; parsing + cek duplikat + insert dipindah ke thread database.
+        Bg.run {
+            runCatching {
+                val inserted = repo.saveFromStatusBarNotification(sbn)
+                if (inserted) RuntimeLogger.i(this, TAG, L.t("Notif dicatat dari ${sbn.packageName}", "Notification recorded from ${sbn.packageName}"))
+            }.onFailure { RuntimeLogger.e(this, TAG, "Gagal mencatat notification dari ${sbn.packageName}", it) }
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {

@@ -1,5 +1,8 @@
 package com.navre.notiflogs.ui
 
+import com.navre.notiflogs.data.DashboardStats
+import com.navre.notiflogs.data.ThreadSummary
+import com.navre.notiflogs.util.Bg
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -45,6 +48,9 @@ class MainActivity : Activity() {
     private lateinit var listContainer: LinearLayout
     private lateinit var searchBox: EditText
     private var lastDarkMode: Boolean = false
+    private val threadsLoader = Bg.Loader<List<ThreadSummary>>(this)
+    private val statsLoader = Bg.Loader<DashboardStats>(this)
+    private val searchDebounce = Bg.Debounce(250L) { renderThreads() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +61,11 @@ class MainActivity : Activity() {
         WatchdogService.start(this)
         requestPostNotificationPermission()
         buildUi()
+    }
+
+    override fun onDestroy() {
+        searchDebounce.cancel()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -168,7 +179,7 @@ class MainActivity : Activity() {
             background = roundedBg(AppColors.surface, dp(16).toFloat(), AppColors.border, dp(1))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderThreads()
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = searchDebounce.trigger()
                 override fun afterTextChanged(s: Editable?) = Unit
             })
         }
@@ -286,7 +297,10 @@ class MainActivity : Activity() {
         permissionChipWrap.addView(chip(if (battery) L.t("Battery aman", "Battery safe") else L.t("Battery rawan", "Battery risky"), if (battery) AppColors.chipBlue else AppColors.chipOrange, if (battery) AppColors.brandDark else AppColors.orange), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
         permissionChipWrap.addView(chip(if (heartbeatFresh) "Heartbeat OK" else "Heartbeat stale", if (heartbeatFresh) AppColors.chipGold else AppColors.chipGray, if (heartbeatFresh) AppColors.goldText else AppColors.textSecondary), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
 
-        val stats = repo.getDashboardStats()
+        statsLoader.load({ repo.getDashboardStats() }) { showStats(it) }
+    }
+
+    private fun showStats(stats: DashboardStats) {
         statsWrap.removeAllViews()
         statsWrap.addView(statCard(stats.totalNotifications.toString(), L.t("Total notif", "Total notif")), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) })
         statsWrap.addView(statCard(stats.totalThreads.toString(), L.t("Thread", "Threads")), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
@@ -295,8 +309,12 @@ class MainActivity : Activity() {
 
     private fun renderThreads() {
         if (!::listContainer.isInitialized) return
+        val query = searchBox.text?.toString().orEmpty()
+        threadsLoader.load({ repo.getThreads(query) }) { showThreads(it) }
+    }
+
+    private fun showThreads(threads: List<ThreadSummary>) {
         listContainer.removeAllViews()
-        val threads = repo.getThreads(searchBox.text?.toString().orEmpty())
         if (threads.isEmpty()) {
             listContainer.addView(emptyState(L.t("Belum ada notifikasi tercatat.", "No notifications recorded yet.")))
             return
@@ -367,14 +385,15 @@ class MainActivity : Activity() {
             .setTitle(L.t("Bersihkan duplikat?", "Clean duplicates?"))
             .setMessage(L.t("Aplikasi akan membersihkan duplikat sesuai mode dedup aktif: ${prefs.dedupModeLabel()}.", "The app will clean duplicates using the active dedup mode: ${prefs.dedupModeLabel()}."))
             .setPositiveButton(L.t("Bersihkan", "Clean")) { _, _ ->
-                val deleted = repo.cleanupDuplicateNotifications()
-                refreshStatus()
-                renderThreads()
-                AlertDialog.Builder(this)
-                    .setTitle(L.t("Selesai", "Done"))
-                    .setMessage(L.t("$deleted data duplikat dihapus.", "$deleted duplicate records deleted."))
-                    .setPositiveButton("OK", null)
-                    .show()
+                Bg.once(this, { repo.cleanupDuplicateNotifications() }) { deleted ->
+                    refreshStatus()
+                    renderThreads()
+                    AlertDialog.Builder(this)
+                        .setTitle(L.t("Selesai", "Done"))
+                        .setMessage(L.t("$deleted data duplikat dihapus.", "$deleted duplicate records deleted."))
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
             }
             .setNegativeButton(L.t("Batal", "Cancel"), null)
             .show()
