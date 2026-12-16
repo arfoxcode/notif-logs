@@ -253,7 +253,8 @@ class NotificationRepository(private val context: Context) {
                 null
             )
 
-            // Normal cleanup: same rendered content and same active notification key.
+            // Normal cleanup: pembaruan notifikasi yang sama (isi + sbn_key + notif_when).
+            // notif_when wajib ada di GROUP BY; tanpanya pesan berulang di hari lain ikut terhapus.
             if (mode >= AppPrefs.DEDUP_NORMAL) {
                 deleted += database.delete(
                     "notifications",
@@ -262,14 +263,15 @@ class NotificationRepository(private val context: Context) {
                         SELECT MIN(id)
                         FROM notifications
                         WHERE sbn_key != ''
-                        GROUP BY package_name, title, text, big_text, sub_text, info_text, channel_id, sbn_key
+                        GROUP BY package_name, title, text, big_text, sub_text, info_text, channel_id, sbn_key, notif_when
                     )
                     """.trimIndent(),
                     null
                 )
             }
 
-            // Aggressive cleanup: same rendered content inside a small time bucket.
+            // Aggressive cleanup: paket + judul + teks sama dalam satu bucket waktu (sejalan dengan lapis 4 saat capture).
+            // Bucket bersifat kasar: dua salinan yang jatuh di batas bucket bisa lolos.
             if (mode >= AppPrefs.DEDUP_AGGRESSIVE) {
                 val bucket = (prefs.dedupWindowMs / 1000L).coerceAtLeast(5L)
                 deleted += database.delete(
@@ -278,7 +280,7 @@ class NotificationRepository(private val context: Context) {
                     id NOT IN (
                         SELECT MIN(id)
                         FROM notifications
-                        GROUP BY package_name, title, text, big_text, sub_text, info_text, channel_id, (post_time / ($bucket * 1000))
+                        GROUP BY package_name, title, text, big_text, (post_time / ($bucket * 1000))
                     )
                     """.trimIndent(),
                     null
@@ -431,6 +433,17 @@ class NotificationRepository(private val context: Context) {
         return db.delete("notifications", "post_time < ?", arrayOf(cutoff.toString()))
     }
 
+    /**
+     * Aturan duplikat, berlapis menurut mode (tiap mode menambah satu lapis):
+     *  - SAFE       : (1) kirim ulang persis: isi + post_time + notif_when sama
+     *                 (2) pembaruan notifikasi yang sama: isi + sbn_key + notif_when sama
+     *  - NORMAL     : + (3) isi sama persis tertangkap dalam jendela waktu, kunci boleh beda
+     *  - AGGRESSIVE : + (4) dalam jendela waktu, cukup paket + judul + teks sama
+     *                 (abaikan channel, sub_text, info_text)
+     *
+     * sbn_key TIDAK pernah dipakai sendirian tanpa notif_when: aplikasi chat memakai kunci
+     * yang sama untuk satu percakapan, jadi "ok" hari ini dan "ok" besok akan salah dibuang.
+     */
     private fun isDuplicateCandidate(
         database: SQLiteDatabase,
         packageName: String,
@@ -445,58 +458,43 @@ class NotificationRepository(private val context: Context) {
         notificationWhen: Long,
         capturedAt: Long
     ): Boolean {
-        val args = mutableListOf(packageName, title, text, bigText, subText, infoText, channelId)
-        val duplicateChecks = mutableListOf<String>()
+        val mode = prefs.dedupMode
+        val strict = "package_name = ? AND title = ? AND text = ? AND big_text = ? AND sub_text = ? AND info_text = ? AND channel_id = ?"
+        val strictArgs = listOf(packageName, title, text, bigText, subText, infoText, channelId)
+        val windowStart = (capturedAt - prefs.dedupWindowMs).toString()
 
-        when (prefs.dedupMode) {
-            AppPrefs.DEDUP_SAFE -> {
-                if (sbnKey.isNotBlank()) {
-                    duplicateChecks += "sbn_key = ?"
-                    args += sbnKey
-                }
-                duplicateChecks += "(post_time = ? AND notif_when = ?)"
-                args += postTime.toString()
-                args += notificationWhen.toString()
-            }
-            AppPrefs.DEDUP_AGGRESSIVE -> {
-                if (sbnKey.isNotBlank()) {
-                    duplicateChecks += "sbn_key = ?"
-                    args += sbnKey
-                }
-                duplicateChecks += "post_time = ?"
-                args += postTime.toString()
-                duplicateChecks += "notif_when = ?"
-                args += notificationWhen.toString()
-                duplicateChecks += "captured_at >= ?"
-                args += (capturedAt - prefs.dedupWindowMs).toString()
-            }
-            else -> {
-                if (sbnKey.isNotBlank()) {
-                    duplicateChecks += "sbn_key = ?"
-                    args += sbnKey
-                }
-                duplicateChecks += "post_time = ?"
-                args += postTime.toString()
-                duplicateChecks += "notif_when = ?"
-                args += notificationWhen.toString()
-                duplicateChecks += "captured_at >= ?"
-                args += (capturedAt - prefs.dedupWindowMs).toString()
-            }
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+
+        // (1) kirim ulang persis
+        clauses += "($strict AND post_time = ? AND notif_when = ?)"
+        args += strictArgs
+        args += postTime.toString()
+        args += notificationWhen.toString()
+
+        // (2) pembaruan notifikasi yang sama
+        if (sbnKey.isNotBlank()) {
+            clauses += "($strict AND sbn_key = ? AND notif_when = ?)"
+            args += strictArgs
+            args += sbnKey
+            args += notificationWhen.toString()
         }
 
-        if (duplicateChecks.isEmpty()) return false
-        val sql = """
-            SELECT id FROM notifications
-            WHERE package_name = ?
-              AND title = ?
-              AND text = ?
-              AND big_text = ?
-              AND sub_text = ?
-              AND info_text = ?
-              AND channel_id = ?
-              AND (${duplicateChecks.joinToString(" OR ")})
-            LIMIT 1
-        """.trimIndent()
+        // (3) salinan hampir bersamaan, isi persis sama
+        if (mode >= AppPrefs.DEDUP_NORMAL) {
+            clauses += "($strict AND captured_at >= ?)"
+            args += strictArgs
+            args += windowStart
+        }
+
+        // (4) salinan hampir bersamaan, kecocokan longgar
+        if (mode >= AppPrefs.DEDUP_AGGRESSIVE) {
+            clauses += "(package_name = ? AND title = ? AND text = ? AND big_text = ? AND captured_at >= ?)"
+            args += listOf(packageName, title, text, bigText)
+            args += windowStart
+        }
+
+        val sql = "SELECT id FROM notifications WHERE ${clauses.joinToString(" OR ")} LIMIT 1"
         database.rawQuery(sql, args.toTypedArray()).use { cursor -> return cursor.moveToFirst() }
     }
 
