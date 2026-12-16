@@ -1,5 +1,6 @@
 package com.navre.notiflogs.ui
 
+import com.navre.notiflogs.util.Bg
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
@@ -36,6 +37,8 @@ class ChatActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var infoText: TextView
     private var lastDarkMode: Boolean = false
+    private val messagesLoader = Bg.Loader<List<NotificationRecord>>(this)
+    private val searchDebounce = Bg.Debounce(250L) { renderMessages() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +51,11 @@ class ChatActivity : Activity() {
         appNameArg = intent.getStringExtra(EXTRA_APP).orEmpty()
         buildUi()
         renderMessages()
+    }
+
+    override fun onDestroy() {
+        searchDebounce.cancel()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -103,7 +111,7 @@ class ChatActivity : Activity() {
             background = roundedBg(AppColors.surface, dp(16).toFloat(), AppColors.border, dp(1))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderMessages()
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = searchDebounce.trigger()
                 override fun afterTextChanged(s: Editable?) = Unit
             })
         }
@@ -122,8 +130,13 @@ class ChatActivity : Activity() {
 
     private fun renderMessages() {
         if (!::container.isInitialized) return
+        val app = appNameArg.ifBlank { packageNameArg }
+        val search = searchBox.text?.toString().orEmpty()
+        messagesLoader.load({ repo.getMessages(app, titleArg, search) }) { showMessages(it) }
+    }
+
+    private fun showMessages(messages: List<NotificationRecord>) {
         container.removeAllViews()
-        val messages = repo.getMessages(appNameArg.ifBlank { packageNameArg }, titleArg, searchBox.text?.toString().orEmpty())
         infoText.text = if (messages.isEmpty()) {
             L.t("Belum ada pesan yang cocok.", "No matching messages.")
         } else {
@@ -196,8 +209,8 @@ class ChatActivity : Activity() {
             .setTitle(L.t("Hapus thread?", "Delete thread?"))
             .setMessage(L.t("Semua notifikasi untuk judul ini akan dihapus dari database lokal.", "All notifications for this title will be deleted from the local database."))
             .setPositiveButton(L.t("Hapus", "Delete")) { _, _ ->
-                repo.deleteThread(appNameArg.ifBlank { packageNameArg }, titleArg)
-                finish()
+                val app = appNameArg.ifBlank { packageNameArg }
+                Bg.once(this, { repo.deleteThread(app, titleArg) }) { finish() }
             }
             .setNegativeButton(L.t("Batal", "Cancel"), null)
             .show()

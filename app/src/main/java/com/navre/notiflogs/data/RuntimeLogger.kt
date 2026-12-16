@@ -3,6 +3,7 @@ package com.navre.notiflogs.data
 import android.content.ContentValues
 import android.content.Context
 import android.util.Log
+import com.navre.notiflogs.util.Bg
 
 object RuntimeLogger {
     fun i(context: Context, tag: String, message: String) = write(context, "INFO", tag, message)
@@ -24,20 +25,24 @@ object RuntimeLogger {
             return
         }
 
-        runCatching {
-            val db = AppDb.get(context).writableDatabase
-            val values = ContentValues().apply {
-                put("time", System.currentTimeMillis())
-                put("level", level)
-                put("tag", tag.take(48))
-                put("message", message.take(1000))
+        // Waktu diambil sekarang (bukan saat tugas dieksekusi) agar urutan log tetap akurat.
+        val now = System.currentTimeMillis()
+        Bg.run {
+            runCatching {
+                val db = AppDb.get(context).writableDatabase
+                val values = ContentValues().apply {
+                    put("time", now)
+                    put("level", level)
+                    put("tag", tag.take(48))
+                    put("message", message.take(1000))
+                }
+                db.insert("runtime_logs", null, values)
+                db.delete(
+                    "runtime_logs",
+                    "id NOT IN (SELECT id FROM runtime_logs ORDER BY time DESC LIMIT 500)",
+                    null
+                )
             }
-            db.insert("runtime_logs", null, values)
-            db.delete(
-                "runtime_logs",
-                "id NOT IN (SELECT id FROM runtime_logs ORDER BY time DESC LIMIT 500)",
-                null
-            )
         }
     }
 }

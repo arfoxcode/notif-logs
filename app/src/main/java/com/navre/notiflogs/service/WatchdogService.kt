@@ -1,5 +1,6 @@
 package com.navre.notiflogs.service
 
+import com.navre.notiflogs.util.Bg
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -87,7 +88,11 @@ class WatchdogService : Service() {
                 }
             }
 
-            NotificationRepository(this).pruneOldIfNeeded()
+            val appContext = applicationContext
+            Bg.run {
+                runCatching { NotificationRepository(appContext).pruneOldIfNeeded() }
+                    .onFailure { RuntimeLogger.e(appContext, TAG, "Prune data lama gagal", it) }
+            }
             refreshForegroundNotification(enabled)
             scheduleHealthCheck(this)
         }.onFailure { RuntimeLogger.e(this, TAG, L.t("Watchdog health check gagal", "Watchdog health check failed"), it) }

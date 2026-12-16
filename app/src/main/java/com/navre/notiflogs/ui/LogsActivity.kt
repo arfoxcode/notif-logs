@@ -1,5 +1,6 @@
 package com.navre.notiflogs.ui
 
+import com.navre.notiflogs.util.Bg
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Color
@@ -33,6 +34,8 @@ class LogsActivity : Activity() {
     private lateinit var searchBox: EditText
     private var lastDarkMode: Boolean = false
     private var selectedLevel: String? = null
+    private val logsLoader = Bg.Loader<List<RuntimeLogEntry>>(this)
+    private val searchDebounce = Bg.Debounce(250L) { renderLogs() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +46,11 @@ class LogsActivity : Activity() {
         buildUi()
         renderFilters()
         renderLogs()
+    }
+
+    override fun onDestroy() {
+        searchDebounce.cancel()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -110,7 +118,7 @@ class LogsActivity : Activity() {
             background = roundedBg(AppColors.surface, dp(16).toFloat(), AppColors.border, dp(1))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderLogs()
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = searchDebounce.trigger()
                 override fun afterTextChanged(s: Editable?) = Unit
             })
         }
@@ -157,9 +165,13 @@ class LogsActivity : Activity() {
 
     private fun renderLogs() {
         if (!::list.isInitialized) return
-        list.removeAllViews()
         val query = searchBox.text?.toString().orEmpty()
-        val logs = repo.getRuntimeLogs(level = selectedLevel, query = query)
+        val level = selectedLevel
+        logsLoader.load({ repo.getRuntimeLogs(level = level, query = query) }) { showLogs(it, query, level) }
+    }
+
+    private fun showLogs(logs: List<RuntimeLogEntry>, query: String, selectedLevel: String?) {
+        list.removeAllViews()
         val filterName = selectedLevel ?: L.t("Semua", "All")
         summaryText.text = when {
             logs.isEmpty() -> L.t("Tidak ada log cocok · Filter: $filterName", "No matching logs · Filter: $filterName")
@@ -219,7 +231,7 @@ class LogsActivity : Activity() {
             .setTitle(L.t("Bersihkan runtime logs?", "Clear runtime logs?"))
             .setMessage(L.t("Ini hanya menghapus log internal, bukan notifikasi yang dicatat.", "This only clears internal logs, not recorded notifications."))
             .setPositiveButton(L.t("Bersihkan", "Clear")) { _, _ ->
-                repo.clearRuntimeLogs()
+                Bg.run { repo.clearRuntimeLogs() }
                 renderLogs()
             }
             .setNegativeButton(L.t("Batal", "Cancel"), null)
