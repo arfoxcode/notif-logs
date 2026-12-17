@@ -1,5 +1,8 @@
 package com.arfoxcode.notiflogs.ui
 
+import com.arfoxcode.notiflogs.util.*
+import com.arfoxcode.notiflogs.R
+import android.text.TextUtils
 import com.arfoxcode.notiflogs.util.Bg
 import android.app.Activity
 import android.app.AlertDialog
@@ -44,11 +47,11 @@ class ChatActivity : Activity() {
         super.onCreate(savedInstanceState)
         repo = NotificationRepository(this)
         prefs = AppPrefs(this)
-        lastDarkMode = prefs.darkMode
-        AppColors.apply(lastDarkMode)
+        lastDarkMode = applyAppTheme(prefs)
         packageNameArg = intent.getStringExtra(EXTRA_PACKAGE).orEmpty()
         titleArg = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         appNameArg = intent.getStringExtra(EXTRA_APP).orEmpty()
+        Bg.run { AppIcons.preload(applicationContext, packageNameArg) }
         buildUi()
         renderMessages()
     }
@@ -60,7 +63,7 @@ class ChatActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (prefs.darkMode != lastDarkMode) recreate()
+        if (prefs.isDarkEffective(this) != lastDarkMode) recreate()
     }
 
     private fun buildUi() {
@@ -72,50 +75,48 @@ class ChatActivity : Activity() {
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = roundedBg(AppColors.surface, dp(20).toFloat(), AppColors.border, dp(1))
-            elevation = dp(1).toFloat()
+            setPadding(dp(14), dp(12), dp(14), dp(14))
+            background = roundedBg(AppColors.surface, dp(24).toFloat(), AppColors.border, dp(1))
         }
-        header.addView(TextView(this).apply {
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(backButton { finish() }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(12) })
+        top.addView(AppIcons.avatar(this, packageNameArg, appNameArg, 40), LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(12) })
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(TextView(this).apply {
             text = titleArg.ifBlank { L.untitled() }
-            textSize = 24f
+            textSize = 18f
             setTextColor(AppColors.textPrimary)
             bold()
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
-        header.addView(TextView(this).apply {
+        titles.addView(TextView(this).apply {
             text = appNameArg.ifBlank { packageNameArg }
-            textSize = 14f
-            setTextColor(AppColors.textSecondary)
-            setPadding(0, dp(2), 0, dp(10))
+            textSize = 13f
+            setTextColor(AppColors.accentDark)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
+        top.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(
+            iconButton(R.drawable.ic_delete, AppColors.red, AppColors.chipRed, 40, false) { confirmDelete() },
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { leftMargin = dp(8) }
+        )
+        header.addView(top)
         infoText = TextView(this).apply {
             textSize = 13f
             setTextColor(AppColors.textSecondary)
-            setPadding(0, 0, 0, dp(10))
+            setPadding(dp(2), dp(10), 0, 0)
         }
         header.addView(infoText)
-        val buttonRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        buttonRow.addView(pillButton(L.t("Kembali", "Back"), AppColors.brand) { finish() }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        buttonRow.addView(pillButton(L.t("Hapus thread", "Delete thread"), AppColors.red) { confirmDelete() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
-        header.addView(buttonRow)
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        root.addView(sectionTitle(L.t("Cari di dalam thread", "Search in thread")))
-        searchBox = EditText(this).apply {
-            hint = L.t("Cari teks notifikasi", "Search notification text")
-            setSingleLine(true)
-            textSize = 15f
-            setTextColor(AppColors.textPrimary)
-            setHintTextColor(AppColors.textMuted)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundedBg(AppColors.surface, dp(16).toFloat(), AppColors.border, dp(1))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = searchDebounce.trigger()
-                override fun afterTextChanged(s: Editable?) = Unit
-            })
-        }
-        root.addView(searchBox, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(12) })
+        val field = searchField(L.t("Cari teks notifikasi", "Search notification text")) { searchDebounce.trigger() }
+        searchBox = field.edit
+        root.addView(field.view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
         scroll = ScrollView(this)
         container = LinearLayout(this).apply {

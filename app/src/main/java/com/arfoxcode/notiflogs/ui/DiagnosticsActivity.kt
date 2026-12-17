@@ -1,5 +1,8 @@
 package com.arfoxcode.notiflogs.ui
 
+import com.arfoxcode.notiflogs.util.*
+import com.arfoxcode.notiflogs.R
+import android.text.TextUtils
 import com.arfoxcode.notiflogs.util.Bg
 import android.app.Activity
 import android.content.Intent
@@ -33,15 +36,14 @@ class DiagnosticsActivity : Activity() {
         super.onCreate(savedInstanceState)
         repo = NotificationRepository(this)
         prefs = AppPrefs(this)
-        lastDarkMode = prefs.darkMode
-        AppColors.apply(lastDarkMode)
+        lastDarkMode = applyAppTheme(prefs)
         buildUi()
         render()
     }
 
     override fun onResume() {
         super.onResume()
-        if (prefs.darkMode != lastDarkMode) recreate()
+        if (prefs.isDarkEffective(this) != lastDarkMode) recreate()
     }
 
     private fun buildUi() {
@@ -63,12 +65,17 @@ class DiagnosticsActivity : Activity() {
     private fun showInfo(info: DiagnosticInfo) {
         root.removeAllViews()
 
-        root.addView(titleRow(
-            "Diagnostics",
-            "Diagnostics",
-            L.t("Memeriksa listener, battery, watchdog, heartbeat, riwayat capture, dan konfigurasi aktif.", "Checks listener, battery, watchdog, heartbeat, capture history, and active configuration."),
-            28f
-        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        root.addView(
+            screenHeader(
+                title = "Diagnostics",
+                subtitle = L.t("Listener, baterai, watchdog, dan riwayat capture", "Listener, battery, watchdog, and capture history"),
+                infoTitle = "Diagnostics",
+                infoMessage = L.t("Memeriksa listener, battery, watchdog, heartbeat, riwayat capture, dan konfigurasi aktif.", "Checks listener, battery, watchdog, heartbeat, capture history, and active configuration."),
+                onBack = { finish() },
+                trailing = iconButton(R.drawable.ic_refresh, AppColors.accentDark, AppColors.chipAccent, 40, false) { render() }
+            ),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
+        )
 
         root.addView(statusCard(info), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         root.addView(titleRow(
@@ -105,19 +112,18 @@ class DiagnosticsActivity : Activity() {
             "Keep-alive heartbeat" to L.yesNo(info.keepAliveEnabled),
             L.t("Self-heal agresif", "Aggressive self-heal") to L.yesNo(info.aggressiveSelfHeal),
             "Debug logging" to L.yesNo(info.debugLogging),
-            "Dark mode" to L.yesNo(prefs.darkMode),
+            L.t("Tema", "Theme") to prefs.themeLabel(),
             "Retention" to L.t("${info.retentionDays} hari", "${info.retentionDays} days")
         )), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(pillButton(L.t("Refresh", "Refresh"), AppColors.brand) { render() }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        row1.addView(pillButton("Settings", AppColors.textSecondary) { startActivity(Intent(this, SettingsActivity::class.java)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
-        root.addView(row1, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(pillButton("Runtime logs", AppColors.textSecondary) { startActivity(Intent(this, LogsActivity::class.java)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        row2.addView(pillButton(L.t("Kembali", "Back"), AppColors.brand) { finish() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
-        root.addView(row2)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(secondaryButton(L.t("Pengaturan", "Settings"), R.drawable.ic_settings) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+        actions.addView(secondaryButton("Runtime logs", R.drawable.ic_description) {
+            startActivity(Intent(this, LogsActivity::class.java))
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+        root.addView(actions)
     }
 
     private fun statusCard(info: DiagnosticInfo): LinearLayout {
