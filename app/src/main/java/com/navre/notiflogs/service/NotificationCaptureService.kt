@@ -72,6 +72,7 @@ class NotificationCaptureService : NotificationListenerService() {
     override fun onDestroy() {
         // Service bisa dihancurkan tanpa melewati onListenerDisconnected().
         connected = false
+        prefs.flushStatus()
         super.onDestroy()
     }
 

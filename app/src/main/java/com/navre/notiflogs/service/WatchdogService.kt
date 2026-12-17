@@ -53,6 +53,7 @@ class WatchdogService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        AppPrefs(this).flushStatus()
         scheduleHealthCheck(this)
         RuntimeLogger.w(this, TAG, L.t("WatchdogService dihentikan; heartbeat ulang dijadwalkan", "WatchdogService stopped; heartbeat rescheduled"))
         super.onDestroy()
