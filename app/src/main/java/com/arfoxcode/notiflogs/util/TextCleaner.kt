@@ -1,4 +1,4 @@
-package com.navre.notiflogs.util
+package com.arfoxcode.notiflogs.util
 
 object TextCleaner {
     fun clean(value: CharSequence?, max: Int = 4000): String {

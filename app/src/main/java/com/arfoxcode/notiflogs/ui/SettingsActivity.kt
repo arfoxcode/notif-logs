@@ -1,4 +1,4 @@
-package com.navre.notiflogs.ui
+package com.arfoxcode.notiflogs.ui
 
 import android.app.Activity
 import android.os.Bundle
@@ -7,16 +7,16 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.navre.notiflogs.data.AppPrefs
-import com.navre.notiflogs.util.AppColors
-import com.navre.notiflogs.util.L
-import com.navre.notiflogs.util.bold
-import com.navre.notiflogs.util.cardBackground
-import com.navre.notiflogs.util.chip
-import com.navre.notiflogs.util.dp
-import com.navre.notiflogs.util.infoButton
-import com.navre.notiflogs.util.pillButton
-import com.navre.notiflogs.util.titleRow
+import com.arfoxcode.notiflogs.data.AppPrefs
+import com.arfoxcode.notiflogs.util.AppColors
+import com.arfoxcode.notiflogs.util.L
+import com.arfoxcode.notiflogs.util.bold
+import com.arfoxcode.notiflogs.util.cardBackground
+import com.arfoxcode.notiflogs.util.chip
+import com.arfoxcode.notiflogs.util.dp
+import com.arfoxcode.notiflogs.util.infoButton
+import com.arfoxcode.notiflogs.util.pillButton
+import com.arfoxcode.notiflogs.util.titleRow
 
 class SettingsActivity : Activity() {
     private lateinit var prefs: AppPrefs

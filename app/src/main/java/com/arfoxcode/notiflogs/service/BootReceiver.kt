@@ -1,10 +1,10 @@
-package com.navre.notiflogs.service
+package com.arfoxcode.notiflogs.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.navre.notiflogs.data.AppPrefs
-import com.navre.notiflogs.data.RuntimeLogger
+import com.arfoxcode.notiflogs.data.AppPrefs
+import com.arfoxcode.notiflogs.data.RuntimeLogger
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -32,8 +32,8 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_RESTART_WATCHDOG = "com.navre.notiflogs.RESTART_WATCHDOG"
-        const val ACTION_HEALTH_CHECK = "com.navre.notiflogs.HEALTH_CHECK"
+        const val ACTION_RESTART_WATCHDOG = "com.arfoxcode.notiflogs.RESTART_WATCHDOG"
+        const val ACTION_HEALTH_CHECK = "com.arfoxcode.notiflogs.HEALTH_CHECK"
         const val ACTION_QUICKBOOT = "android.intent.action.QUICKBOOT_POWERON"
         private const val TAG = "BootReceiver"
     }

@@ -1,8 +1,8 @@
-package com.navre.notiflogs.ui
+package com.arfoxcode.notiflogs.ui
 
-import com.navre.notiflogs.data.DashboardStats
-import com.navre.notiflogs.data.ThreadSummary
-import com.navre.notiflogs.util.Bg
+import com.arfoxcode.notiflogs.data.DashboardStats
+import com.arfoxcode.notiflogs.data.ThreadSummary
+import com.arfoxcode.notiflogs.util.Bg
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -22,22 +22,22 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.navre.notiflogs.data.AppPrefs
-import com.navre.notiflogs.data.NotificationRepository
-import com.navre.notiflogs.service.WatchdogService
-import com.navre.notiflogs.util.AppColors
-import com.navre.notiflogs.util.L
-import com.navre.notiflogs.util.TimeText
-import com.navre.notiflogs.util.bold
-import com.navre.notiflogs.util.cardBackground
-import com.navre.notiflogs.util.chip
-import com.navre.notiflogs.util.dp
-import com.navre.notiflogs.util.emptyState
-import com.navre.notiflogs.util.primaryButton
-import com.navre.notiflogs.util.roundedBg
-import com.navre.notiflogs.util.secondaryButton
-import com.navre.notiflogs.util.statCard
-import com.navre.notiflogs.util.titleRow
+import com.arfoxcode.notiflogs.data.AppPrefs
+import com.arfoxcode.notiflogs.data.NotificationRepository
+import com.arfoxcode.notiflogs.service.WatchdogService
+import com.arfoxcode.notiflogs.util.AppColors
+import com.arfoxcode.notiflogs.util.L
+import com.arfoxcode.notiflogs.util.TimeText
+import com.arfoxcode.notiflogs.util.bold
+import com.arfoxcode.notiflogs.util.cardBackground
+import com.arfoxcode.notiflogs.util.chip
+import com.arfoxcode.notiflogs.util.dp
+import com.arfoxcode.notiflogs.util.emptyState
+import com.arfoxcode.notiflogs.util.primaryButton
+import com.arfoxcode.notiflogs.util.roundedBg
+import com.arfoxcode.notiflogs.util.secondaryButton
+import com.arfoxcode.notiflogs.util.statCard
+import com.arfoxcode.notiflogs.util.titleRow
 
 class MainActivity : Activity() {
     private lateinit var repo: NotificationRepository

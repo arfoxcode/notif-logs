@@ -32,9 +32,15 @@ Notif Logs adalah aplikasi Android lokal untuk mencatat dan mengelola notifikasi
 
 ## Package
 
-`com.navre.notiflogs`
+`com.arfoxcode.notiflogs`
 
 ## Build
+
+Gunakan Gradle Wrapper agar versi Gradle konsisten:
+
+```bash
+./gradlew assembleDebug
+```
 
 Project ini memakai Kotlin + Android Gradle Plugin dan ditargetkan untuk JStudio/Android Studio.
 

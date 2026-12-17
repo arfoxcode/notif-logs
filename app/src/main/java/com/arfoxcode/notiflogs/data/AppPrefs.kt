@@ -1,4 +1,4 @@
-package com.navre.notiflogs.data
+package com.arfoxcode.notiflogs.data
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -6,7 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import com.navre.notiflogs.util.L
+import com.arfoxcode.notiflogs.util.L
 
 class AppPrefs(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("notif_logs_prefs", Context.MODE_PRIVATE)
