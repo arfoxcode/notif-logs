@@ -17,7 +17,11 @@ class BootReceiver : BroadcastReceiver() {
             ACTION_HEALTH_CHECK,
             ACTION_QUICKBOOT -> {
                 val prefs = AppPrefs(context)
-                if (action == ACTION_HEALTH_CHECK) prefs.lastHeartbeatAt = System.currentTimeMillis()
+                if (action == ACTION_HEALTH_CHECK) {
+                    prefs.lastHeartbeatAt = System.currentTimeMillis()
+                    // Proses bisa mati segera setelah receiver selesai; jangan tunggu flush terjadwal.
+                    prefs.flushStatus()
+                }
                 WatchdogService.scheduleHealthCheck(context)
                 runCatching { WatchdogService.start(context) }
                     .onSuccess { RuntimeLogger.i(context, TAG, "Watchdog dimulai dari broadcast: $action") }

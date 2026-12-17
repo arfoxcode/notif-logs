@@ -1,6 +1,11 @@
 package com.navre.notiflogs.data
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import com.navre.notiflogs.util.L
 
 class AppPrefs(context: Context) {
@@ -63,22 +68,24 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_NEEDS_VACUUM, false)
         set(value) = prefs.edit().putBoolean(KEY_NEEDS_VACUUM, value).apply()
 
+    // --- Status runtime "panas": ditulis tiap notifikasi masuk / tiap tick watchdog (write-behind, lihat RuntimeStatusStore) ---
     var lastCaptureAt: Long
-        get() = prefs.getLong(KEY_LAST_CAPTURE_AT, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_CAPTURE_AT, value).apply()
+        get() = RuntimeStatusStore.getLong(prefs, KEY_LAST_CAPTURE_AT)
+        set(value) = RuntimeStatusStore.putLong(prefs, KEY_LAST_CAPTURE_AT, value)
 
     var lastSavedAt: Long
-        get() = prefs.getLong(KEY_LAST_SAVED_AT, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_SAVED_AT, value).apply()
+        get() = RuntimeStatusStore.getLong(prefs, KEY_LAST_SAVED_AT)
+        set(value) = RuntimeStatusStore.putLong(prefs, KEY_LAST_SAVED_AT, value)
 
     var lastSkipAt: Long
-        get() = prefs.getLong(KEY_LAST_SKIP_AT, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_SKIP_AT, value).apply()
+        get() = RuntimeStatusStore.getLong(prefs, KEY_LAST_SKIP_AT)
+        set(value) = RuntimeStatusStore.putLong(prefs, KEY_LAST_SKIP_AT, value)
 
     var lastSkipReason: String
-        get() = prefs.getString(KEY_LAST_SKIP_REASON, null) ?: L.t("Belum ada skip tercatat", "No skipped notification recorded yet")
-        set(value) = prefs.edit().putString(KEY_LAST_SKIP_REASON, value.take(500)).apply()
+        get() = RuntimeStatusStore.getString(prefs, KEY_LAST_SKIP_REASON) ?: L.t("Belum ada skip tercatat", "No skipped notification recorded yet")
+        set(value) = RuntimeStatusStore.putString(prefs, KEY_LAST_SKIP_REASON, value.take(500))
 
+    // --- Status yang jarang berubah dan penting untuk diagnosis: tetap ditulis langsung ke disk ---
     var lastListenerConnectedAt: Long
         get() = prefs.getLong(KEY_LAST_LISTENER_CONNECTED_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_LISTENER_CONNECTED_AT, value).apply()
@@ -88,16 +95,16 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putLong(KEY_LAST_LISTENER_DISCONNECTED_AT, value).apply()
 
     var lastWatchdogTickAt: Long
-        get() = prefs.getLong(KEY_LAST_WATCHDOG_TICK_AT, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_WATCHDOG_TICK_AT, value).apply()
+        get() = RuntimeStatusStore.getLong(prefs, KEY_LAST_WATCHDOG_TICK_AT)
+        set(value) = RuntimeStatusStore.putLong(prefs, KEY_LAST_WATCHDOG_TICK_AT, value)
 
     var lastWatchdogStartAt: Long
         get() = prefs.getLong(KEY_LAST_WATCHDOG_START_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_WATCHDOG_START_AT, value).apply()
 
     var lastHeartbeatAt: Long
-        get() = prefs.getLong(KEY_LAST_HEARTBEAT_AT, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_HEARTBEAT_AT, value).apply()
+        get() = RuntimeStatusStore.getLong(prefs, KEY_LAST_HEARTBEAT_AT)
+        set(value) = RuntimeStatusStore.putLong(prefs, KEY_LAST_HEARTBEAT_AT, value)
 
     var lastSelfHealAt: Long
         get() = prefs.getLong(KEY_LAST_SELF_HEAL_AT, 0L)
@@ -110,6 +117,9 @@ class AppPrefs(context: Context) {
     var lastServiceStartFailureReason: String
         get() = prefs.getString(KEY_LAST_SERVICE_START_FAILURE_REASON, null) ?: L.t("Belum ada gagal start", "No service start failure yet")
         set(value) = prefs.edit().putString(KEY_LAST_SERVICE_START_FAILURE_REASON, value.take(500)).apply()
+
+    /** Tulis status runtime yang tertunda ke disk sekarang (dipanggil saat service berhenti dan dari receiver). */
+    fun flushStatus() = RuntimeStatusStore.flushNow()
 
     fun markCaptured() {
         lastCaptureAt = System.currentTimeMillis()
@@ -170,5 +180,61 @@ class AppPrefs(context: Context) {
         private const val KEY_LAST_SELF_HEAL_AT = "last_self_heal_at"
         private const val KEY_LAST_SERVICE_START_FAILURE_AT = "last_service_start_failure_at"
         private const val KEY_LAST_SERVICE_START_FAILURE_REASON = "last_service_start_failure_reason"
+    }
+}
+
+/**
+ * Status runtime yang ditulis sangat sering (tiap notifikasi masuk, tiap tick watchdog).
+ * Setiap SharedPreferences.apply() menulis ulang SELURUH file XML, jadi satu notifikasi bisa memicu
+ * 3 sampai 4 penulisan file. Di sini nilai disimpan di memori (satu salinan per proses) dan
+ * di-flush ke disk sekaligus, paling cepat tiap 5 detik.
+ *
+ * Hanya untuk nilai yang aman hilang beberapa detik bila proses dibunuh. Nilai yang jarang berubah dan penting
+ * untuk diagnosis (gagal start service, connect/disconnect listener, self-heal) tetap ditulis langsung.
+ */
+private object RuntimeStatusStore {
+    private const val FLUSH_DELAY_MS = 5_000L
+
+    private val cache = ConcurrentHashMap<String, Any>()
+    private val dirty = ConcurrentHashMap.newKeySet<String>()
+    private val scheduled = AtomicBoolean(false)
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile private var target: SharedPreferences? = null
+
+    private val flushTask = Runnable {
+        scheduled.set(false)
+        flushNow()
+    }
+
+    fun getLong(prefs: SharedPreferences, key: String): Long = (cache[key] as? Long) ?: prefs.getLong(key, 0L)
+
+    fun getString(prefs: SharedPreferences, key: String): String? = (cache[key] as? String) ?: prefs.getString(key, null)
+
+    fun putLong(prefs: SharedPreferences, key: String, value: Long) = put(prefs, key, value)
+
+    fun putString(prefs: SharedPreferences, key: String, value: String) = put(prefs, key, value)
+
+    private fun put(prefs: SharedPreferences, key: String, value: Any) {
+        cache[key] = value
+        target = prefs
+        dirty.add(key)
+        if (scheduled.compareAndSet(false, true)) main.postDelayed(flushTask, FLUSH_DELAY_MS)
+    }
+
+    fun flushNow() {
+        val prefs = target ?: return
+        val keys = dirty.toList()
+        if (keys.isEmpty()) return
+        val editor = prefs.edit()
+        var any = false
+        for (key in keys) {
+            // remove() = kunci ini kita yang flush; bila ditulis lagi setelahnya, ia kotor lagi dan dijadwalkan ulang.
+            if (!dirty.remove(key)) continue
+            when (val value = cache[key]) {
+                is Long -> { editor.putLong(key, value); any = true }
+                is String -> { editor.putString(key, value); any = true }
+            }
+        }
+        if (any) editor.apply()
     }
 }
