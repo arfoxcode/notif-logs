@@ -1,0 +1,32 @@
+Categories:
+  - System
+License: MIT
+AuthorName: arfoxcode
+WebSite: https://github.com/arfoxcode/notif-logs
+SourceCode: https://github.com/arfoxcode/notif-logs
+IssueTracker: https://github.com/arfoxcode/notif-logs/issues
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: '2.6'
+CurrentVersionCode: 42
+
+Summary: Local notification history manager
+Description: |-
+  Notif Logs records Android notifications locally and organizes them
+  into searchable threads grouped by app and title.
+  It provides notification filtering, duplicate handling, retention
+  settings, privacy controls for previews, and diagnostics for the
+  notification listener.
+  Notification access is required for the app to capture notifications.
+  Notification records are stored in a local SQLite database.
+  The app does not declare the INTERNET permission.
+
+RepoType: git
+Repo: https://github.com/arfoxcode/notif-logs.git
+
+Builds:
+  - versionName: '2.6'
+    versionCode: 42
+    commit: 7136da4b952e43bc068e48b4a40b892e77b6ab32
+    gradle: yes
