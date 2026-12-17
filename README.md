@@ -1,6 +1,21 @@
-# Notif Logs v2.4
+# Notif Logs v2.6
 
 Notif Logs adalah aplikasi Android lokal untuk mencatat dan mengelola notifikasi dalam bentuk thread/chat.
+
+## Perubahan v2.6
+
+- Watchdog hanya melakukan rebind saat listener benar-benar terputus, dengan masa tenggang awal 60 detik dan cooldown 2 menit. Sebelumnya listener sehat dianggap stale setelah 6 menit sehingga rebind dan log WARN muncul tiap 30 detik.
+- Dedup tidak lagi membuang pesan identik yang dikirim di waktu berbeda pada percakapan yang sama (kunci notifikasi kini selalu dipasangkan dengan waktu notifikasi). Mode AGGRESSIVE kini benar-benar berbeda dari NORMAL, dan tombol Bersihkan tidak lagi menghapus pesan berulang.
+- Semua akses database berjalan di thread terpisah; kotak pencarian di-debounce 250 ms.
+- Daftar thread dimuat dengan satu query, bukan satu query per thread.
+- Database v5: index pencarian yang tidak terpakai dihapus, kolom `raw` hanya terisi saat debug logging aktif, dan VACUUM dijalankan sekali setelah migrasi. Pencarian kini aman untuk karakter `%` dan `_`.
+- Status runtime yang sering berubah ditulis ke SharedPreferences secara berkelompok (maksimal tiap 5 detik).
+- Workflow baru "Build Check" memeriksa kompilasi pada setiap pull request.
+
+### Catatan upgrade ke v2.6
+
+- Migrasi database v5 mengosongkan kolom `raw` pada semua catatan lama secara permanen. Cadangkan `notif_logs.db` lebih dulu bila perlu.
+- Pembaruan di atas versi yang sudah terpasang hanya berhasil bila APK baru ditandatangani dengan kunci yang sama. Jika tidak, Android menolak update dan menghapus aplikasi berarti menghapus datanya.
 
 ## Fokus update v2.4
 
