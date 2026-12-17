@@ -1,4 +1,4 @@
-package com.navre.notiflogs.data
+package com.arfoxcode.notiflogs.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase

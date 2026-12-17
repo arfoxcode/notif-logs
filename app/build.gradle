@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace 'com.navre.notiflogs'
+    namespace 'com.arfoxcode.notiflogs'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.navre.notiflogs'
+        applicationId 'com.arfoxcode.notiflogs'
         minSdk 26
         targetSdk 34
         versionCode 42

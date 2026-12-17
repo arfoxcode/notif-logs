@@ -1,6 +1,6 @@
-package com.navre.notiflogs.service
+package com.arfoxcode.notiflogs.service
 
-import com.navre.notiflogs.util.Bg
+import com.arfoxcode.notiflogs.util.Bg
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,12 +15,12 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import com.navre.notiflogs.R
-import com.navre.notiflogs.data.AppPrefs
-import com.navre.notiflogs.data.NotificationRepository
-import com.navre.notiflogs.data.RuntimeLogger
-import com.navre.notiflogs.ui.MainActivity
-import com.navre.notiflogs.util.L
+import com.arfoxcode.notiflogs.R
+import com.arfoxcode.notiflogs.data.AppPrefs
+import com.arfoxcode.notiflogs.data.NotificationRepository
+import com.arfoxcode.notiflogs.data.RuntimeLogger
+import com.arfoxcode.notiflogs.ui.MainActivity
+import com.arfoxcode.notiflogs.util.L
 
 class WatchdogService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -145,7 +145,7 @@ class WatchdogService : Service() {
         private const val HEARTBEAT_MS = 10L * 60L * 1000L
         private const val SELF_HEAL_COOLDOWN_MS = 2L * 60L * 1000L
         private const val STARTUP_GRACE_MS = 60_000L
-        const val ACTION_FORCE_HEALTH_CHECK = "com.navre.notiflogs.FORCE_HEALTH_CHECK"
+        const val ACTION_FORCE_HEALTH_CHECK = "com.arfoxcode.notiflogs.FORCE_HEALTH_CHECK"
 
         fun start(context: Context) {
             val appContext = context.applicationContext

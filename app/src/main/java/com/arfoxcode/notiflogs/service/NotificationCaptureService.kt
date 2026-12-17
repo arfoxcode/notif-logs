@@ -1,13 +1,13 @@
-package com.navre.notiflogs.service
+package com.arfoxcode.notiflogs.service
 
-import com.navre.notiflogs.util.Bg
+import com.arfoxcode.notiflogs.util.Bg
 import android.content.Intent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import com.navre.notiflogs.data.AppPrefs
-import com.navre.notiflogs.data.NotificationRepository
-import com.navre.notiflogs.data.RuntimeLogger
-import com.navre.notiflogs.util.L
+import com.arfoxcode.notiflogs.data.AppPrefs
+import com.arfoxcode.notiflogs.data.NotificationRepository
+import com.arfoxcode.notiflogs.data.RuntimeLogger
+import com.arfoxcode.notiflogs.util.L
 
 class NotificationCaptureService : NotificationListenerService() {
     private val repo by lazy { NotificationRepository(this) }

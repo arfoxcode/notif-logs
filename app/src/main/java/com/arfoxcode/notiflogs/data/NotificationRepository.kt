@@ -1,4 +1,4 @@
-package com.navre.notiflogs.data
+package com.arfoxcode.notiflogs.data
 
 import android.app.Notification
 import android.content.ContentValues
@@ -9,9 +9,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
-import com.navre.notiflogs.util.Hashing
-import com.navre.notiflogs.util.L
-import com.navre.notiflogs.util.TextCleaner
+import com.arfoxcode.notiflogs.util.Hashing
+import com.arfoxcode.notiflogs.util.L
+import com.arfoxcode.notiflogs.util.TextCleaner
 import org.json.JSONObject
 
 class NotificationRepository(private val context: Context) {

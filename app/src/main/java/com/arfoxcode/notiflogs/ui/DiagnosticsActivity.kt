@@ -1,6 +1,6 @@
-package com.navre.notiflogs.ui
+package com.arfoxcode.notiflogs.ui
 
-import com.navre.notiflogs.util.Bg
+import com.arfoxcode.notiflogs.util.Bg
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -8,19 +8,19 @@ import android.os.PowerManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.navre.notiflogs.data.AppPrefs
-import com.navre.notiflogs.data.DiagnosticInfo
-import com.navre.notiflogs.data.NotificationRepository
-import com.navre.notiflogs.service.WatchdogService
-import com.navre.notiflogs.util.AppColors
-import com.navre.notiflogs.util.L
-import com.navre.notiflogs.util.TimeText
-import com.navre.notiflogs.util.bold
-import com.navre.notiflogs.util.cardBackground
-import com.navre.notiflogs.util.chip
-import com.navre.notiflogs.util.dp
-import com.navre.notiflogs.util.pillButton
-import com.navre.notiflogs.util.titleRow
+import com.arfoxcode.notiflogs.data.AppPrefs
+import com.arfoxcode.notiflogs.data.DiagnosticInfo
+import com.arfoxcode.notiflogs.data.NotificationRepository
+import com.arfoxcode.notiflogs.service.WatchdogService
+import com.arfoxcode.notiflogs.util.AppColors
+import com.arfoxcode.notiflogs.util.L
+import com.arfoxcode.notiflogs.util.TimeText
+import com.arfoxcode.notiflogs.util.bold
+import com.arfoxcode.notiflogs.util.cardBackground
+import com.arfoxcode.notiflogs.util.chip
+import com.arfoxcode.notiflogs.util.dp
+import com.arfoxcode.notiflogs.util.pillButton
+import com.arfoxcode.notiflogs.util.titleRow
 
 class DiagnosticsActivity : Activity() {
     private lateinit var repo: NotificationRepository

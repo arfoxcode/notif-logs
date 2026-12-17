@@ -1,9 +1,9 @@
-package com.navre.notiflogs.data
+package com.arfoxcode.notiflogs.data
 
 import android.content.ContentValues
 import android.content.Context
 import android.util.Log
-import com.navre.notiflogs.util.Bg
+import com.arfoxcode.notiflogs.util.Bg
 
 object RuntimeLogger {
     fun i(context: Context, tag: String, message: String, always: Boolean = false) = write(context, "INFO", tag, message, always)

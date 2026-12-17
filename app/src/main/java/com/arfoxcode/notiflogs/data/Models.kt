@@ -1,4 +1,4 @@
-package com.navre.notiflogs.data
+package com.arfoxcode.notiflogs.data
 
 data class NotificationRecord(
     val id: Long = 0L,

@@ -1,4 +1,4 @@
-package com.navre.notiflogs.util
+package com.arfoxcode.notiflogs.util
 
 import java.util.Locale
 
