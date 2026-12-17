@@ -6,14 +6,14 @@ import android.util.Log
 import com.navre.notiflogs.util.Bg
 
 object RuntimeLogger {
-    fun i(context: Context, tag: String, message: String) = write(context, "INFO", tag, message)
+    fun i(context: Context, tag: String, message: String, always: Boolean = false) = write(context, "INFO", tag, message, always)
     fun w(context: Context, tag: String, message: String) = write(context, "WARN", tag, message)
     fun e(context: Context, tag: String, message: String, throwable: Throwable? = null) {
         val full = if (throwable == null) message else "$message: ${throwable.message ?: throwable.javaClass.simpleName}"
         write(context, "ERROR", tag, full)
     }
 
-    private fun write(context: Context, level: String, tag: String, message: String) {
+    private fun write(context: Context, level: String, tag: String, message: String, always: Boolean = false) {
         when (level) {
             "ERROR" -> Log.e(tag, message)
             "WARN" -> Log.w(tag, message)
@@ -21,7 +21,7 @@ object RuntimeLogger {
         }
 
         val prefs = AppPrefs(context)
-        if (level == "INFO" && !prefs.debugLogging && !message.contains("aktif", ignoreCase = true) && !message.contains("active", ignoreCase = true) && !message.contains("tersambung", ignoreCase = true) && !message.contains("connected", ignoreCase = true)) {
+        if (level == "INFO" && !always && !prefs.debugLogging && !message.contains("aktif", ignoreCase = true) && !message.contains("active", ignoreCase = true) && !message.contains("tersambung", ignoreCase = true) && !message.contains("connected", ignoreCase = true)) {
             return
         }
 

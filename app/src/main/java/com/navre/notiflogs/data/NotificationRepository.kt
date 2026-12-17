@@ -81,7 +81,8 @@ class NotificationRepository(private val context: Context) {
             return false
         }
 
-        val raw = JSONObject().apply {
+        // raw tidak pernah dibaca UI dan menggandakan hampir semua kolom; simpan hanya saat debug logging aktif.
+        val raw = if (!prefs.debugLogging) "" else JSONObject().apply {
             put("package", sbn.packageName)
             put("app", appName)
             put("title", title)
@@ -178,8 +179,8 @@ class NotificationRepository(private val context: Context) {
         val where = if (query.isBlank()) {
             ""
         } else {
-            repeat(4) { args += "%$query%" }
-            "WHERE title LIKE ? OR app_name LIKE ? OR text LIKE ? OR big_text LIKE ?"
+            repeat(4) { args += likeArg(query) }
+            "WHERE title LIKE ? ESCAPE '\\' OR app_name LIKE ? ESCAPE '\\' OR text LIKE ? ESCAPE '\\' OR big_text LIKE ? ESCAPE '\\'"
         }
         // Satu query untuk semua thread. Subquery "g" mengelompokkan lalu membatasi jumlah thread;
         // JOIN mengambil baris TERBARU tiap thread lewat subquery berkorelasi yang memakai
@@ -229,9 +230,9 @@ class NotificationRepository(private val context: Context) {
         val result = mutableListOf<NotificationRecord>()
         val args = mutableListOf(appName, title)
         val searchSql = if (search.isBlank()) "" else {
-            args += "%$search%"
-            args += "%$search%"
-            "AND (text LIKE ? OR big_text LIKE ?)"
+            args += likeArg(search)
+            args += likeArg(search)
+            "AND (text LIKE ? ESCAPE '\\' OR big_text LIKE ? ESCAPE '\\')"
         }
         val sql = """
             SELECT * FROM notifications
@@ -403,8 +404,8 @@ class NotificationRepository(private val context: Context) {
         }
         val cleanQuery = query.trim()
         if (cleanQuery.isNotEmpty()) {
-            where += "(tag LIKE ? OR message LIKE ? OR level LIKE ?)"
-            val like = "%$cleanQuery%"
+            where += "(tag LIKE ? ESCAPE '\\' OR message LIKE ? ESCAPE '\\' OR level LIKE ? ESCAPE '\\')"
+            val like = likeArg(cleanQuery)
             args += like
             args += like
             args += like
@@ -432,10 +433,30 @@ class NotificationRepository(private val context: Context) {
     }
 
     fun pruneOldIfNeeded() {
+        vacuumIfNeeded()
         val now = System.currentTimeMillis()
         if (now - prefs.lastPruneAt < 12L * 60L * 60L * 1000L) return
         pruneOld()
         prefs.lastPruneAt = now
+    }
+
+    /** Dipanggil dari thread database. Sekali setelah migrasi v5; jangan diulang tiap tick watchdog bila gagal. */
+    private fun vacuumIfNeeded() {
+        if (!prefs.needsVacuum) return
+        prefs.needsVacuum = false
+        val file = context.getDatabasePath(AppDb.DB_NAME)
+        val before = file.length()
+        runCatching {
+            db.execSQL("VACUUM")
+            // Pada mode WAL, ukuran file utama baru berubah setelah checkpoint.
+            db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+        }.onSuccess {
+            RuntimeLogger.i(
+                context, "DB",
+                L.t("VACUUM selesai: ${before / 1024} KB menjadi ${file.length() / 1024} KB", "VACUUM done: ${before / 1024} KB to ${file.length() / 1024} KB"),
+                always = true
+            )
+        }.onFailure { RuntimeLogger.e(context, "DB", "VACUUM gagal", it) }
     }
 
     fun pruneOld(): Int {
@@ -522,6 +543,10 @@ class NotificationRepository(private val context: Context) {
         }
         return lines.joinToString("\n").take(4000)
     }
+
+    /** Escape % dan _ agar pencarian memakai teks apa adanya (dipasangkan dengan ESCAPE '\\' di SQL). */
+    private fun likeArg(value: String): String =
+        "%" + value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
     private fun getAppName(packageName: String): String {
         return runCatching {
