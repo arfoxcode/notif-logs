@@ -10,6 +10,8 @@ class AppDb private constructor(context: Context) : SQLiteOpenHelper(
     null,
     DB_VERSION
 ) {
+    private val appContext: Context = context.applicationContext
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """
@@ -38,7 +40,6 @@ class AppDb private constructor(context: Context) : SQLiteOpenHelper(
             """.trimIndent()
         )
         db.execSQL("CREATE INDEX idx_notifications_thread ON notifications(title, app_name, post_time DESC)")
-        db.execSQL("CREATE INDEX idx_notifications_search ON notifications(package_name, app_name, title, text, big_text)")
         db.execSQL("CREATE INDEX idx_notifications_time ON notifications(post_time DESC)")
         db.execSQL("CREATE INDEX idx_notifications_sbn ON notifications(sbn_key)")
         db.execSQL("CREATE INDEX idx_notifications_dedup ON notifications(package_name, title, channel_id, post_time, notif_when)")
@@ -81,11 +82,20 @@ class AppDb private constructor(context: Context) : SQLiteOpenHelper(
             runCatching { db.execSQL("DROP INDEX IF EXISTS idx_notifications_thread") }
             runCatching { db.execSQL("CREATE INDEX IF NOT EXISTS idx_notifications_thread ON notifications(title, app_name, post_time DESC)") }
         }
+        if (oldVersion < 5) {
+            // Index pencarian tidak pernah terpakai (LIKE '%x%' tidak bisa memakai B-tree) dan menggandakan teks notifikasi.
+            runCatching { db.execSQL("DROP INDEX IF EXISTS idx_notifications_search") }
+            // Kolom raw tidak pernah dibaca UI. DROP COLUMN butuh SQLite 3.35 (Android 12+), jadi cukup dikosongkan.
+            runCatching { db.execSQL("UPDATE notifications SET raw = ''") }
+            // Ukuran file baru mengecil setelah VACUUM, tapi VACUUM tidak boleh jalan di dalam transaksi onUpgrade.
+            // Ditunda ke NotificationRepository.pruneOldIfNeeded().
+            AppPrefs(appContext).needsVacuum = true
+        }
     }
 
     companion object {
-        private const val DB_NAME = "notif_logs.db"
-        private const val DB_VERSION = 4
+        const val DB_NAME = "notif_logs.db"
+        private const val DB_VERSION = 5
 
         @Volatile private var INSTANCE: AppDb? = null
 

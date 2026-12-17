@@ -58,6 +58,11 @@ class AppPrefs(context: Context) {
         get() = prefs.getLong(KEY_LAST_PRUNE, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_PRUNE, value).apply()
 
+    /** True setelah migrasi database v5; dibersihkan oleh VACUUM satu kali. */
+    var needsVacuum: Boolean
+        get() = prefs.getBoolean(KEY_NEEDS_VACUUM, false)
+        set(value) = prefs.edit().putBoolean(KEY_NEEDS_VACUUM, value).apply()
+
     var lastCaptureAt: Long
         get() = prefs.getLong(KEY_LAST_CAPTURE_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_CAPTURE_AT, value).apply()
@@ -152,6 +157,7 @@ class AppPrefs(context: Context) {
         private const val KEY_DEDUP_WINDOW_MS = "dedup_window_ms"
         private const val KEY_RETENTION_DAYS = "retention_days"
         private const val KEY_LAST_PRUNE = "last_prune_at"
+        private const val KEY_NEEDS_VACUUM = "needs_vacuum"
         private const val KEY_LAST_CAPTURE_AT = "last_capture_at"
         private const val KEY_LAST_SAVED_AT = "last_saved_at"
         private const val KEY_LAST_SKIP_AT = "last_skip_at"
