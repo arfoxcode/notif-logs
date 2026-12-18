@@ -1,5 +1,6 @@
 package com.arfoxcode.notiflogs.ui
 
+import com.arfoxcode.notiflogs.service.NotificationCaptureService
 import com.arfoxcode.notiflogs.util.*
 import com.arfoxcode.notiflogs.R
 import android.text.TextUtils
@@ -90,6 +91,9 @@ class DiagnosticsActivity : Activity() {
             L.t("Alasan skip terakhir", "Last skip reason") to info.lastSkipReason,
             "Listener connected" to TimeText.full(info.lastListenerConnectedAt),
             "Listener disconnected" to TimeText.full(info.lastListenerDisconnectedAt),
+            L.t("Tersambung sekarang", "Connected now") to if (NotificationCaptureService.isListenerConnected()) L.t("Ya", "Yes") else L.t("Tidak", "No"),
+            L.t("Percobaan self-heal berturut-turut", "Consecutive self-heal attempts") to WatchdogService.selfHealAttempts().toString(),
+            L.t("Toggle komponen terakhir", "Last component toggle") to TimeText.full(prefs.lastComponentToggleAt),
             "Watchdog start" to TimeText.full(info.lastWatchdogStartAt),
             "Watchdog tick" to TimeText.full(info.lastWatchdogTickAt),
             L.t("Heartbeat terakhir", "Last heartbeat") to TimeText.full(info.lastHeartbeatAt),
