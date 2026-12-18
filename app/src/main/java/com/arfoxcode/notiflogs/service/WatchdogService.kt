@@ -80,7 +80,7 @@ class WatchdogService : Service() {
             if (!enabled) {
                 RuntimeLogger.w(this, TAG, L.t("Akses notification listener belum aktif", "Notification listener access is not enabled"))
             } else if (prefs.keepAliveEnabled && prefs.aggressiveSelfHeal) {
-                if (NotificationCaptureService.isListenerConnected()) {
+                if (NotificationCaptureService.isEffectivelyConnected(this)) {
                     if (healAttempts > 0) {
                         RuntimeLogger.i(
                             this, TAG,

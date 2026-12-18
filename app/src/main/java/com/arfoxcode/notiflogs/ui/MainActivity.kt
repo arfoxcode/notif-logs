@@ -258,7 +258,7 @@ class MainActivity : Activity() {
         val battery = isIgnoringBatteryOptimizations()
         val now = System.currentTimeMillis()
         val heartbeatFresh = prefs.lastHeartbeatAt > 0L && now - prefs.lastHeartbeatAt < 15L * 60L * 1000L
-        val connected = NotificationCaptureService.isListenerConnected()
+        val connected = NotificationCaptureService.isEffectivelyConnected(this)
         val ready = nls && connected && battery && heartbeatFresh
         statusHeadline.text = when {
             !nls -> L.t("Listener belum aktif", "Listener is off")

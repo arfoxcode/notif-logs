@@ -1,5 +1,7 @@
 package com.arfoxcode.notiflogs.service
 
+import android.content.Context
+import android.app.ActivityManager
 import com.arfoxcode.notiflogs.util.Bg
 import android.content.Intent
 import android.service.notification.NotificationListenerService
@@ -90,5 +92,21 @@ class NotificationCaptureService : NotificationListenerService() {
         @Volatile private var activeInstance: NotificationCaptureService? = null
 
         fun isListenerConnected(): Boolean = activeInstance != null
+
+        /**
+         * True bila sistem saat ini memegang ikatan (bind) ke service ini. Dibaca dari ActivityManager sehingga
+         * TIDAK bergantung pada callback onListenerConnected. Untuk service milik sendiri, getRunningServices
+         * masih berfungsi walau deprecated sejak API 26.
+         */
+        @Suppress("DEPRECATION")
+        fun isBoundBySystem(context: Context): Boolean = runCatching {
+            val manager = context.getSystemService(ActivityManager::class.java)
+            manager.getRunningServices(Int.MAX_VALUE).any {
+                it.service.className == NotificationCaptureService::class.java.name && it.clientCount > 0
+            }
+        }.getOrDefault(false)
+
+        /** Dua sumber kebenaran: callback ATAU ikatan sistem. Cukup salah satu agar tidak memberi alarm palsu. */
+        fun isEffectivelyConnected(context: Context): Boolean = isListenerConnected() || isBoundBySystem(context)
     }
 }
