@@ -1,5 +1,8 @@
 package com.arfoxcode.notiflogs.ui
 
+import com.arfoxcode.notiflogs.util.*
+import com.arfoxcode.notiflogs.R
+import android.text.TextUtils
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -26,14 +29,13 @@ class AboutActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = AppPrefs(this)
-        lastDarkMode = prefs.darkMode
-        AppColors.apply(lastDarkMode)
+        lastDarkMode = applyAppTheme(prefs)
         buildUi()
     }
 
     override fun onResume() {
         super.onResume()
-        if (prefs.darkMode != lastDarkMode) recreate()
+        if (prefs.isDarkEffective(this) != lastDarkMode) recreate()
     }
 
     private fun buildUi() {
@@ -45,14 +47,15 @@ class AboutActivity : Activity() {
         scroll.addView(root)
 
         root.addView(
-            titleRow(
+            screenHeader(
                 title = L.t("Tentang", "About"),
+                subtitle = "Notif Logs",
                 infoTitle = L.t("Tentang aplikasi", "About app"),
                 infoMessage = L.t(
                     "Halaman ini berisi informasi author, link sosial, dan tujuan aplikasi Notif Logs dibuat.",
                     "This page contains author information, social links, and the purpose of Notif Logs."
                 ),
-                textSize = 28f
+                onBack = { finish() }
             ),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
         )
@@ -62,7 +65,6 @@ class AboutActivity : Activity() {
         root.addView(purposeCard(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         root.addView(linkCard(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        root.addView(pillButton(L.t("Kembali", "Back"), AppColors.brand) { finish() }, LinearLayout.LayoutParams(-1, -2))
         setContentView(scroll)
     }
 
@@ -84,7 +86,7 @@ class AboutActivity : Activity() {
             setPadding(0, dp(6), 0, dp(10))
         })
         val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        chipRow.addView(chip("Kotlin", AppColors.chipGold, AppColors.goldText))
+        chipRow.addView(chip("Kotlin", AppColors.chipAccent, AppColors.accentText))
         chipRow.addView(chip("Offline-first", AppColors.chipBlue, AppColors.brandDark), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
         chipRow.addView(chip(L.t("Privat", "Private"), AppColors.chipGreen, AppColors.green), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
         card.addView(chipRow)
@@ -138,10 +140,10 @@ class AboutActivity : Activity() {
                 "These buttons open the author's profiles in a browser or related app."
             )
         ))
-        card.addView(pillButton("GitHub: arfoxcode", AppColors.brand) {
+        card.addView(pillButton("GitHub: arfoxcode", AppColors.buttonFill, iconRes = R.drawable.ic_code) {
             openUrl("https://github.com/arfoxcode")
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        card.addView(pillButton("Instagram: arfoxcode", AppColors.brandDark) {
+        card.addView(pillButton("Instagram: arfoxcode", AppColors.buttonFill, iconRes = R.drawable.ic_link) {
             openUrl("https://instagram.com/arfoxcode")
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         return card

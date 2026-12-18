@@ -1,47 +1,37 @@
 package com.arfoxcode.notiflogs.ui
 
-import com.arfoxcode.notiflogs.data.DashboardStats
-import com.arfoxcode.notiflogs.data.ThreadSummary
-import com.arfoxcode.notiflogs.util.Bg
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.Editable
-import android.text.TextWatcher
+import android.text.TextUtils
 import android.view.Gravity
-import android.widget.ImageView
+import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.arfoxcode.notiflogs.R
 import com.arfoxcode.notiflogs.data.AppPrefs
+import com.arfoxcode.notiflogs.data.DashboardStats
 import com.arfoxcode.notiflogs.data.NotificationRepository
+import com.arfoxcode.notiflogs.data.ThreadSummary
 import com.arfoxcode.notiflogs.service.WatchdogService
-import com.arfoxcode.notiflogs.util.AppColors
-import com.arfoxcode.notiflogs.util.L
-import com.arfoxcode.notiflogs.util.TimeText
-import com.arfoxcode.notiflogs.util.bold
-import com.arfoxcode.notiflogs.util.cardBackground
-import com.arfoxcode.notiflogs.util.chip
-import com.arfoxcode.notiflogs.util.dp
-import com.arfoxcode.notiflogs.util.emptyState
-import com.arfoxcode.notiflogs.util.primaryButton
-import com.arfoxcode.notiflogs.util.roundedBg
-import com.arfoxcode.notiflogs.util.secondaryButton
-import com.arfoxcode.notiflogs.util.statCard
-import com.arfoxcode.notiflogs.util.titleRow
+import com.arfoxcode.notiflogs.util.*
 
 class MainActivity : Activity() {
     private lateinit var repo: NotificationRepository
     private lateinit var prefs: AppPrefs
+    private lateinit var statusHeadline: TextView
     private lateinit var statusText: TextView
     private lateinit var permissionChipWrap: LinearLayout
     private lateinit var statsWrap: LinearLayout
@@ -56,8 +46,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         repo = NotificationRepository(this)
         prefs = AppPrefs(this)
-        lastDarkMode = prefs.darkMode
-        AppColors.apply(lastDarkMode)
+        lastDarkMode = applyAppTheme(prefs)
         WatchdogService.start(this)
         requestPostNotificationPermission()
         buildUi()
@@ -70,7 +59,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (prefs.darkMode != lastDarkMode) {
+        if (prefs.isDarkEffective(this) != lastDarkMode) {
             recreate()
             return
         }
@@ -84,106 +73,52 @@ class MainActivity : Activity() {
         val rootScroll = ScrollView(this).apply {
             setBackgroundColor(AppColors.bg)
             clipToPadding = false
+            isVerticalScrollBarEnabled = false
             setPadding(0, 0, 0, dp(104))
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(18), dp(16), dp(24))
+            setPadding(dp(16), dp(16), dp(16), dp(24))
         }
         rootScroll.addView(root)
         frame.addView(rootScroll, FrameLayout.LayoutParams(-1, -1))
 
-        root.addView(
-            appHeaderCard(),
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
-        )
-
-        val heroCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = roundedBg(AppColors.surface, dp(22).toFloat(), AppColors.goldSoft, dp(1))
-            elevation = dp(2).toFloat()
-        }
-        heroCard.addView(
-            titleRow(
-                title = L.t("Status layanan", "Service status"),
-                infoTitle = L.t("Status layanan", "Service status"),
-                infoMessage = L.t(
-                    "Menunjukkan apakah akses listener aktif, baterai aman, dan heartbeat watchdog masih segar.",
-                    "Shows whether listener access is enabled, battery restriction is safe, and the watchdog heartbeat is fresh."
-                )
-            )
-        )
-        statusText = TextView(this).apply {
-            textSize = 14f
-            setTextColor(AppColors.textSecondary)
-            setPadding(0, dp(6), 0, dp(10))
-        }
-        heroCard.addView(statusText)
-        permissionChipWrap = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.START
-        }
-        heroCard.addView(permissionChipWrap)
-        root.addView(heroCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        root.addView(heroCard(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         statsWrap = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        root.addView(statsWrap, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        root.addView(statsWrap, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
 
         root.addView(
             titleRow(
                 title = L.t("Aksi cepat", "Quick actions"),
                 infoTitle = L.t("Aksi cepat", "Quick actions"),
                 infoMessage = L.t(
-                    "Izin listener membuka pengaturan akses notifikasi. Battery meminta pengecualian optimasi baterai. Self-heal memaksa pemeriksaan layanan. Bersihkan duplikat menghapus data kembar sesuai mode dedup.",
-                    "Listener opens notification access settings. Battery asks for battery optimization exemption. Self-heal forces a health check. Cleanup duplicates removes duplicate data using the active dedup mode."
+                    "Listener membuka pengaturan akses notifikasi. Baterai meminta pengecualian optimasi baterai. Self-heal memaksa pemeriksaan layanan. Bersihkan menghapus data kembar sesuai mode dedup.",
+                    "Listener opens notification access settings. Battery asks for battery optimization exemption. Self-heal forces a health check. Clean removes duplicate data using the active dedup mode."
                 )
-            )
+            ),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
         )
-        val actionRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actionRow1.addView(primaryButton(L.t("Izin listener", "Listener permission")) {
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun addTile(res: Int, label: String, first: Boolean, click: () -> Unit) {
+            actions.addView(actionTile(res, label, click), LinearLayout.LayoutParams(0, -2, 1f).apply { if (!first) leftMargin = dp(8) })
+        }
+        addTile(R.drawable.ic_notifications_active, L.t("Izin listener", "Listener"), true) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        actionRow1.addView(secondaryButton(L.t("Battery", "Battery")) {
-            requestBatteryExemption()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
-        root.addView(actionRow1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-
-        val actionRow2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actionRow2.addView(secondaryButton(L.t("Self-heal sekarang", "Self-heal now")) {
+        }
+        addTile(R.drawable.ic_battery_charging_full, L.t("Baterai", "Battery"), false) { requestBatteryExemption() }
+        addTile(R.drawable.ic_healing, "Self-heal", false) {
             WatchdogService.forceHealthCheck(this)
             refreshStatus()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        actionRow2.addView(secondaryButton(L.t("Bersihkan duplikat", "Clean duplicates")) {
-            confirmCleanupDuplicates()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
-        root.addView(actionRow2, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(16) })
-
-        root.addView(
-            titleRow(
-                title = L.t("Cari notifikasi", "Search notifications"),
-                infoTitle = L.t("Cari notifikasi", "Search notifications"),
-                infoMessage = L.t(
-                    "Pencarian memfilter thread berdasarkan judul, nama aplikasi, atau isi notifikasi.",
-                    "Search filters threads by title, app name, or notification content."
-                )
-            )
-        )
-        searchBox = EditText(this).apply {
-            hint = L.t("Cari judul, aplikasi, atau isi notifikasi", "Search title, app, or notification text")
-            textSize = 15f
-            setTextColor(AppColors.textPrimary)
-            setHintTextColor(AppColors.textMuted)
-            setSingleLine(true)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundedBg(AppColors.surface, dp(16).toFloat(), AppColors.border, dp(1))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = searchDebounce.trigger()
-                override fun afterTextChanged(s: Editable?) = Unit
-            })
         }
-        root.addView(searchBox, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(16) })
+        addTile(R.drawable.ic_cleaning_services, L.t("Bersihkan", "Clean"), false) { confirmCleanupDuplicates() }
+        root.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
+
+        val field = searchField(L.t("Cari judul, aplikasi, atau isi notifikasi", "Search title, app, or notification text")) {
+            searchDebounce.trigger()
+        }
+        searchBox = field.edit
+        root.addView(field.view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
 
         root.addView(
             titleRow(
@@ -208,75 +143,109 @@ class MainActivity : Activity() {
         setContentView(frame)
     }
 
-    private fun appHeaderCard(): LinearLayout {
-        return LinearLayout(this).apply {
+    private fun heroCard(): LinearLayout {
+        val onHero = Color.argb(56, 255, 255, 255)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = heroBg(dp(28).toFloat())
+            elevation = dp(3).toFloat()
+        }
+
+        val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-            background = roundedBg(AppColors.surface, dp(22).toFloat(), AppColors.goldSoft, dp(1))
-            elevation = dp(2).toFloat()
-
-            addView(ImageView(context).apply {
-                setImageResource(android.R.drawable.ic_dialog_info)
-                setColorFilter(AppColors.goldText)
-                background = roundedBg(AppColors.chipGold, dp(14).toFloat(), AppColors.goldSoft, dp(1))
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-            }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { rightMargin = dp(12) })
-
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(TextView(context).apply {
-                    text = "Notif Logs"
-                    textSize = 28f
-                    setTextColor(AppColors.textPrimary)
-                    bold()
-                })
-                addView(TextView(context).apply {
-                    text = L.t("Forwarder notifikasi yang rapi, cepat, dan mudah dibaca.", "Human-first, fast, and readable notification forwarder.")
-                    textSize = 13f
-                    setTextColor(AppColors.textSecondary)
-                    setPadding(0, dp(4), 0, 0)
-                })
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-
-            addView(chip(
-                L.t("About", "About"),
-                AppColors.chipGold,
-                AppColors.goldText
-            ).apply {
-                setPadding(dp(12), dp(7), dp(12), dp(7))
-                setOnClickListener {
-                    startActivity(Intent(this@MainActivity, AboutActivity::class.java))
-                }
-            })
         }
+        top.addView(
+            iconBadge(R.drawable.ic_notifications, Color.WHITE, onHero, 48, 26, 16),
+            LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(12) }
+        )
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(TextView(this).apply {
+            text = "Notif Logs"
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            bold()
+        })
+        titles.addView(TextView(this).apply {
+            text = L.t("Catatan notifikasi lokal yang rapi", "Tidy local notification log")
+            textSize = 12.5f
+            setTextColor(Color.argb(225, 255, 255, 255))
+        })
+        top.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        val themeIcon = if (AppColors.darkMode) R.drawable.ic_light_mode else R.drawable.ic_dark_mode
+        top.addView(
+            iconButton(themeIcon, Color.WHITE, onHero, 40, false) {
+                prefs.themeMode = if (AppColors.darkMode) AppPrefs.THEME_LIGHT else AppPrefs.THEME_DARK
+                recreate()
+            },
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { leftMargin = dp(8) }
+        )
+        top.addView(
+            iconButton(R.drawable.ic_info, Color.WHITE, onHero, 40, false) {
+                startActivity(Intent(this@MainActivity, AboutActivity::class.java))
+            },
+            LinearLayout.LayoutParams(dp(40), dp(40)).apply { leftMargin = dp(8) }
+        )
+        card.addView(top)
+
+        statusHeadline = TextView(this).apply {
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            bold()
+        }
+        card.addView(statusHeadline, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        statusText = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.argb(225, 255, 255, 255))
+            setPadding(0, dp(2), 0, dp(12))
+        }
+        card.addView(statusText)
+        permissionChipWrap = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        card.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(permissionChipWrap)
+        })
+        return card
     }
 
     private fun floatingMenu(): LinearLayout {
         val menu = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = roundedBg(AppColors.navBg, dp(24).toFloat(), AppColors.goldSoft, dp(1))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = roundedBg(AppColors.navBg, dp(26).toFloat(), AppColors.border, dp(1))
             elevation = dp(8).toFloat()
         }
-        menu.addView(navItem(L.t("Home", "Home")) { refreshStatus(); renderThreads() }, LinearLayout.LayoutParams(0, dp(54), 1f).apply { rightMargin = dp(3) })
-        menu.addView(navItem(L.t("Rules", "Rules")) { startActivity(Intent(this, RulesActivity::class.java)) }, LinearLayout.LayoutParams(0, dp(54), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
-        menu.addView(navItem(L.t("Set", "Set")) { startActivity(Intent(this, SettingsActivity::class.java)) }, LinearLayout.LayoutParams(0, dp(54), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
-        menu.addView(navItem(L.t("Info", "About")) { startActivity(Intent(this, AboutActivity::class.java)) }, LinearLayout.LayoutParams(0, dp(54), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
-        menu.addView(navItem(L.t("Diag", "Diag")) { startActivity(Intent(this, DiagnosticsActivity::class.java)) }, LinearLayout.LayoutParams(0, dp(54), 1f).apply { leftMargin = dp(3); rightMargin = dp(3) })
-        menu.addView(navItem(L.t("Logs", "Logs")) { startActivity(Intent(this, LogsActivity::class.java)) }, LinearLayout.LayoutParams(0, dp(54), 1f).apply { leftMargin = dp(3) })
+        fun add(label: String, res: Int, active: Boolean, first: Boolean, click: () -> Unit) {
+            menu.addView(navItem(label, res, active, click), LinearLayout.LayoutParams(0, dp(58), 1f).apply { if (!first) leftMargin = dp(2) })
+        }
+        add(L.t("Beranda", "Home"), R.drawable.ic_home, true, true) { refreshStatus(); renderThreads() }
+        add(L.t("Aturan", "Rules"), R.drawable.ic_rule, false, false) { startActivity(Intent(this, RulesActivity::class.java)) }
+        add("Logs", R.drawable.ic_description, false, false) { startActivity(Intent(this, LogsActivity::class.java)) }
+        add(L.t("Diagnosa", "Diag"), R.drawable.ic_monitor_heart, false, false) { startActivity(Intent(this, DiagnosticsActivity::class.java)) }
+        add(L.t("Setelan", "Settings"), R.drawable.ic_settings, false, false) { startActivity(Intent(this, SettingsActivity::class.java)) }
         return menu
     }
 
-    private fun navItem(label: String, click: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = label
+    private fun navItem(label: String, iconRes: Int, active: Boolean, click: () -> Unit): LinearLayout {
+        val tint = if (active) AppColors.accentText else AppColors.textSecondary
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            textSize = 11f
-            bold()
-            setTextColor(AppColors.goldText)
-            background = roundedBg(AppColors.navItemBg, dp(18).toFloat())
+            isClickable = true
+            isFocusable = true
+            background = rippleBg(if (active) AppColors.navItemBg else Color.TRANSPARENT, dp(20).toFloat())
+            addView(icon(iconRes, tint, 22), LinearLayout.LayoutParams(dp(22), dp(22)))
+            addView(TextView(context).apply {
+                text = label
+                textSize = 10.5f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setTextColor(tint)
+                if (active) bold()
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
             setOnClickListener { click() }
         }
     }
@@ -286,31 +255,52 @@ class MainActivity : Activity() {
         val battery = isIgnoringBatteryOptimizations()
         val now = System.currentTimeMillis()
         val heartbeatFresh = prefs.lastHeartbeatAt > 0L && now - prefs.lastHeartbeatAt < 15L * 60L * 1000L
+        statusHeadline.text = when {
+            nls && battery && heartbeatFresh -> L.t("Semua siap", "All set")
+            nls -> L.t("Perlu perhatian", "Needs attention")
+            else -> L.t("Listener belum aktif", "Listener is off")
+        }
         statusText.text = when {
-            nls && battery && heartbeatFresh -> L.t("Siap · Listener aktif · Battery aman · Heartbeat OK", "Ready · Listener on · Battery safe · Heartbeat OK")
-            nls && battery -> L.t("Listener aktif · Battery aman · Heartbeat perlu dicek", "Listener on · Battery safe · Heartbeat needs checking")
-            nls -> L.t("Listener aktif · Battery masih rawan", "Listener on · Battery still risky")
-            else -> L.t("Listener belum aktif", "Listener is not enabled")
+            nls && battery && heartbeatFresh -> L.t("Listener aktif · Baterai aman · Heartbeat OK", "Listener on · Battery safe · Heartbeat OK")
+            nls && battery -> L.t("Listener aktif · Baterai aman · Heartbeat perlu dicek", "Listener on · Battery safe · Heartbeat needs checking")
+            nls -> L.t("Listener aktif · Baterai masih rawan", "Listener on · Battery still risky")
+            else -> L.t("Aktifkan akses notifikasi agar pencatatan berjalan", "Enable notification access so logging can run")
         }
         permissionChipWrap.removeAllViews()
-        permissionChipWrap.addView(chip(if (nls) L.t("Listener aktif", "Listener on") else L.t("Listener mati", "Listener off"), if (nls) AppColors.chipGreen else AppColors.chipRed, if (nls) AppColors.green else AppColors.red))
-        permissionChipWrap.addView(chip(if (battery) L.t("Battery aman", "Battery safe") else L.t("Battery rawan", "Battery risky"), if (battery) AppColors.chipBlue else AppColors.chipOrange, if (battery) AppColors.brandDark else AppColors.orange), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        permissionChipWrap.addView(chip(if (heartbeatFresh) "Heartbeat OK" else "Heartbeat stale", if (heartbeatFresh) AppColors.chipGold else AppColors.chipGray, if (heartbeatFresh) AppColors.goldText else AppColors.textSecondary), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+        permissionChipWrap.addView(
+            if (nls) chip(L.t("Listener aktif", "Listener on"), AppColors.surface, AppColors.green, R.drawable.ic_check_circle)
+            else chip(L.t("Listener mati", "Listener off"), AppColors.surface, AppColors.red, R.drawable.ic_error)
+        )
+        permissionChipWrap.addView(
+            if (battery) chip(L.t("Baterai aman", "Battery safe"), AppColors.surface, AppColors.green, R.drawable.ic_check_circle)
+            else chip(L.t("Baterai rawan", "Battery risky"), AppColors.surface, AppColors.orange, R.drawable.ic_warning),
+            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
+        )
+        permissionChipWrap.addView(
+            if (heartbeatFresh) chip("Heartbeat OK", AppColors.surface, AppColors.green, R.drawable.ic_check_circle)
+            else chip("Heartbeat stale", AppColors.surface, AppColors.orange, R.drawable.ic_warning),
+            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
+        )
 
         statsLoader.load({ repo.getDashboardStats() }) { showStats(it) }
     }
 
     private fun showStats(stats: DashboardStats) {
         statsWrap.removeAllViews()
-        statsWrap.addView(statCard(stats.totalNotifications.toString(), L.t("Total notif", "Total notif")), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) })
-        statsWrap.addView(statCard(stats.totalThreads.toString(), L.t("Thread", "Threads")), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
-        statsWrap.addView(statCard(stats.totalApps.toString(), L.t("Aplikasi", "Apps")), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) })
+        statsWrap.addView(statCard(stats.totalNotifications.toString(), L.t("Total notif", "Total notif"), R.drawable.ic_notifications), LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) })
+        statsWrap.addView(statCard(stats.totalThreads.toString(), L.t("Thread", "Threads"), R.drawable.ic_forum), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
+        statsWrap.addView(statCard(stats.totalApps.toString(), L.t("Aplikasi", "Apps"), R.drawable.ic_apps), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) })
     }
 
     private fun renderThreads() {
         if (!::listContainer.isInitialized) return
         val query = searchBox.text?.toString().orEmpty()
-        threadsLoader.load({ repo.getThreads(query) }) { showThreads(it) }
+        val appContext = applicationContext
+        threadsLoader.load({
+            val threads = repo.getThreads(query)
+            threads.forEach { AppIcons.preload(appContext, it.packageName) }
+            threads
+        }) { showThreads(it) }
     }
 
     private fun showThreads(threads: List<ThreadSummary>) {
@@ -322,8 +312,11 @@ class MainActivity : Activity() {
         threads.forEach { thread ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(14), dp(14), dp(14))
                 cardBackground(this@MainActivity)
+                isClickable = true
+                isFocusable = true
                 setOnClickListener {
                     startActivity(Intent(this@MainActivity, ChatActivity::class.java).apply {
                         putExtra(ChatActivity.EXTRA_PACKAGE, thread.packageName)
@@ -332,15 +325,10 @@ class MainActivity : Activity() {
                     })
                 }
             }
-            val avatar = TextView(this).apply {
-                text = thread.appName.take(1).ifBlank { "?" }.uppercase()
-                gravity = Gravity.CENTER
-                textSize = 18f
-                bold()
-                setTextColor(AppColors.goldText)
-                background = roundedBg(AppColors.chipGold, dp(16).toFloat())
-            }
-            card.addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(12) })
+            card.addView(
+                AppIcons.avatar(this, thread.packageName, thread.appName, 48),
+                LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(12) }
+            )
 
             val center = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             center.addView(TextView(this).apply {
@@ -348,34 +336,30 @@ class MainActivity : Activity() {
                 textSize = 16f
                 setTextColor(AppColors.textPrimary)
                 bold()
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
             })
             center.addView(TextView(this).apply {
-                text = thread.appName.ifBlank { thread.packageName }
-                textSize = 14f
-                setTextColor(AppColors.textSecondary)
+                text = "${thread.appName.ifBlank { thread.packageName }} · ${TimeText.short(thread.lastTime)}"
+                textSize = 12.5f
+                setTextColor(AppColors.accentDark)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
                 setPadding(0, dp(2), 0, dp(4))
             })
             center.addView(TextView(this).apply {
                 text = if (prefs.hidePreview) L.hiddenPreview() else thread.lastText.ifBlank { L.noText() }
                 textSize = 13f
                 maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
                 setTextColor(AppColors.textMuted)
             })
             card.addView(center, LinearLayout.LayoutParams(0, -2, 1f))
 
-            val right = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.END
-            }
-            right.addView(chip(thread.count.toString(), AppColors.chipGold, AppColors.goldText))
-            right.addView(TextView(this).apply {
-                text = TimeText.short(thread.lastTime)
-                textSize = 11f
-                setTextColor(AppColors.textMuted)
-                gravity = Gravity.END
-                setPadding(0, dp(8), 0, 0)
-            })
-            card.addView(right)
+            card.addView(
+                chip(thread.count.toString(), AppColors.chipAccent, AppColors.accentText),
+                LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(10) }
+            )
             listContainer.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
     }

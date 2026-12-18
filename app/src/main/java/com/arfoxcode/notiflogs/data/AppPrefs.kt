@@ -1,6 +1,7 @@
 package com.arfoxcode.notiflogs.data
 
 import android.content.Context
+import android.content.res.Configuration
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
@@ -27,9 +28,27 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_PARSE_MESSAGING_STYLE, true)
         set(value) = prefs.edit().putBoolean(KEY_PARSE_MESSAGING_STYLE, value).apply()
 
-    var darkMode: Boolean
-        get() = prefs.getBoolean(KEY_DARK_MODE, false)
-        set(value) = prefs.edit().putBoolean(KEY_DARK_MODE, value).apply()
+    /** 0 = ikuti sistem, 1 = terang, 2 = gelap. Pilihan dark mode eksplisit dari versi lama tetap dihormati. */
+    var themeMode: Int
+        get() = when {
+            prefs.contains(KEY_THEME_MODE) -> prefs.getInt(KEY_THEME_MODE, THEME_SYSTEM).coerceIn(THEME_SYSTEM, THEME_DARK)
+            prefs.contains(KEY_DARK_MODE) -> if (prefs.getBoolean(KEY_DARK_MODE, false)) THEME_DARK else THEME_LIGHT
+            else -> THEME_SYSTEM
+        }
+        set(value) = prefs.edit().putInt(KEY_THEME_MODE, value.coerceIn(THEME_SYSTEM, THEME_DARK)).apply()
+
+    /** Tema yang benar-benar dipakai sekarang (menghitung mode "ikuti sistem"). */
+    fun isDarkEffective(context: Context): Boolean = when (themeMode) {
+        THEME_DARK -> true
+        THEME_LIGHT -> false
+        else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    fun themeLabel(): String = when (themeMode) {
+        THEME_DARK -> L.t("Gelap", "Dark")
+        THEME_LIGHT -> L.t("Terang", "Light")
+        else -> L.t("Ikuti sistem", "Follow system")
+    }
 
     var hidePreview: Boolean
         get() = prefs.getBoolean(KEY_HIDE_PREVIEW, false)
@@ -150,6 +169,10 @@ class AppPrefs(context: Context) {
     }
 
     companion object {
+        const val THEME_SYSTEM = 0
+        const val THEME_LIGHT = 1
+        const val THEME_DARK = 2
+
         const val DEDUP_SAFE = 0
         const val DEDUP_NORMAL = 1
         const val DEDUP_AGGRESSIVE = 2
@@ -159,6 +182,7 @@ class AppPrefs(context: Context) {
         private const val KEY_IGNORE_GROUP_SUMMARY = "ignore_group_summary"
         private const val KEY_PARSE_MESSAGING_STYLE = "parse_messaging_style"
         private const val KEY_DARK_MODE = "dark_mode"
+        private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_HIDE_PREVIEW = "hide_preview"
         private const val KEY_DEBUG_LOGGING = "debug_logging"
         private const val KEY_KEEP_ALIVE_ENABLED = "keep_alive_enabled"

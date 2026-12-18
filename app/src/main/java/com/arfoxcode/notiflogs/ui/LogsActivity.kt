@@ -1,5 +1,8 @@
 package com.arfoxcode.notiflogs.ui
 
+import com.arfoxcode.notiflogs.util.*
+import com.arfoxcode.notiflogs.R
+import android.text.TextUtils
 import com.arfoxcode.notiflogs.util.Bg
 import android.app.Activity
 import android.app.AlertDialog
@@ -41,8 +44,7 @@ class LogsActivity : Activity() {
         super.onCreate(savedInstanceState)
         repo = NotificationRepository(this)
         prefs = AppPrefs(this)
-        lastDarkMode = prefs.darkMode
-        AppColors.apply(lastDarkMode)
+        lastDarkMode = applyAppTheme(prefs)
         buildUi()
         renderFilters()
         renderLogs()
@@ -55,7 +57,7 @@ class LogsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (prefs.darkMode != lastDarkMode) recreate()
+        if (prefs.isDarkEffective(this) != lastDarkMode) recreate()
     }
 
     private fun buildUi() {
@@ -66,15 +68,20 @@ class LogsActivity : Activity() {
         }
         scroll.addView(root)
 
-        root.addView(titleRow(
-            L.t("Runtime logs", "Runtime logs"),
-            L.t("Runtime logs", "Runtime logs"),
-            L.t(
-                "Daftar log internal untuk memantau listener, watchdog, self-heal, dan error capture.",
-                "Internal logs for monitoring listener, watchdog, self-heal, and capture errors."
+        root.addView(
+            screenHeader(
+                title = "Runtime logs",
+                subtitle = L.t("Listener, watchdog, dan error capture", "Listener, watchdog, and capture errors"),
+                infoTitle = "Runtime logs",
+                infoMessage = L.t(
+                    "Daftar log internal untuk memantau listener, watchdog, self-heal, dan error capture.",
+                    "Internal logs for monitoring listener, watchdog, self-heal, and capture errors."
+                ),
+                onBack = { finish() },
+                trailing = iconButton(R.drawable.ic_delete_sweep, AppColors.red, AppColors.chipRed, 40, false) { confirmClear() }
             ),
-            28f
-        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
+        )
 
         val summaryCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -93,10 +100,6 @@ class LogsActivity : Activity() {
             setPadding(0, dp(6), 0, dp(10))
         }
         summaryCard.addView(summaryText)
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(pillButton(L.t("Kembali", "Back"), Color.parseColor("#475569")) { finish() }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        row.addView(pillButton(L.t("Bersihkan", "Clear"), AppColors.red) { confirmClear() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
-        summaryCard.addView(row)
         root.addView(summaryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
 
         root.addView(titleRow(
@@ -108,21 +111,9 @@ class LogsActivity : Activity() {
             )
         ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
-        searchBox = EditText(this).apply {
-            hint = L.t("Cari tag atau pesan log", "Search tag or log message")
-            textSize = 15f
-            setSingleLine(true)
-            setTextColor(AppColors.textPrimary)
-            setHintTextColor(AppColors.textMuted)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = roundedBg(AppColors.surface, dp(16).toFloat(), AppColors.border, dp(1))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = searchDebounce.trigger()
-                override fun afterTextChanged(s: Editable?) = Unit
-            })
-        }
-        root.addView(searchBox, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        val field = searchField(L.t("Cari tag atau pesan log", "Search tag or log message")) { searchDebounce.trigger() }
+        searchBox = field.edit
+        root.addView(field.view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
         filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(filterRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
@@ -152,9 +143,9 @@ class LogsActivity : Activity() {
             text = label
             gravity = android.view.Gravity.CENTER
             textSize = 13f
-            setTextColor(if (active) AppColors.goldText else AppColors.textSecondary)
+            setTextColor(if (active) AppColors.accentText else AppColors.textSecondary)
             setPadding(dp(8), dp(10), dp(8), dp(10))
-            background = roundedBg(if (active) AppColors.chipGold else AppColors.surface, dp(14).toFloat(), if (active) AppColors.goldSoft else AppColors.border, dp(1))
+            background = roundedBg(if (active) AppColors.chipAccent else AppColors.surface, dp(14).toFloat(), if (active) AppColors.accentSoft else AppColors.border, dp(1))
             setOnClickListener {
                 selectedLevel = level
                 renderFilters()

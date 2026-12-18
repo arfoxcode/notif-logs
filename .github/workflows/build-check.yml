@@ -30,7 +30,14 @@ jobs:
         uses: gradle/actions/wrapper-validation@v3
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee build.log
+
+      - name: Report compile errors
+        if: failure()
+        run: |
+          grep -E "^e: |error:|What went wrong|Execution failed|AAPT|resource " -A1 build.log | head -80 | while IFS= read -r line; do echo "::error::${line}"; done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

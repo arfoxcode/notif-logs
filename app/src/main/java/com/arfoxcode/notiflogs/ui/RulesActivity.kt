@@ -1,5 +1,9 @@
 package com.arfoxcode.notiflogs.ui
 
+import android.view.Gravity
+import com.arfoxcode.notiflogs.util.*
+import com.arfoxcode.notiflogs.R
+import android.text.TextUtils
 import com.arfoxcode.notiflogs.util.Bg
 import android.app.Activity
 import android.graphics.Color
@@ -33,15 +37,14 @@ class RulesActivity : Activity() {
         super.onCreate(savedInstanceState)
         repo = NotificationRepository(this)
         prefs = AppPrefs(this)
-        lastDarkMode = prefs.darkMode
-        AppColors.apply(lastDarkMode)
+        lastDarkMode = applyAppTheme(prefs)
         buildUi()
         renderRules()
     }
 
     override fun onResume() {
         super.onResume()
-        if (prefs.darkMode != lastDarkMode) recreate()
+        if (prefs.isDarkEffective(this) != lastDarkMode) recreate()
     }
 
     private fun buildUi() {
@@ -52,12 +55,16 @@ class RulesActivity : Activity() {
         }
         scroll.addView(root)
 
-        root.addView(titleRow(
-            L.t("Rules aplikasi", "App rules"),
-            L.t("Rules aplikasi", "App rules"),
-            L.t("Atur aplikasi mana yang dicatat. Blacklist mencatat semua kecuali yang diblok. Whitelist hanya mencatat aplikasi Allow.", "Choose which apps are recorded. Blacklist records everything except blocked apps. Whitelist records only apps marked Allow."),
-            28f
-        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        root.addView(
+            screenHeader(
+                title = L.t("Aturan aplikasi", "App rules"),
+                subtitle = L.t("Pilih aplikasi yang dicatat", "Choose which apps are recorded"),
+                infoTitle = L.t("Aturan aplikasi", "App rules"),
+                infoMessage = L.t("Atur aplikasi mana yang dicatat. Blacklist mencatat semua kecuali yang diblok. Whitelist hanya mencatat aplikasi Allow.", "Choose which apps are recorded. Blacklist records everything except blocked apps. Whitelist records only apps marked Allow."),
+                onBack = { finish() }
+            ),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
+        )
 
         val modeCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -76,13 +83,10 @@ class RulesActivity : Activity() {
             setPadding(0, dp(6), 0, dp(10))
         }
         modeCard.addView(modeCardText)
-        val modeActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        modeActions.addView(pillButton(L.t("Toggle mode", "Toggle mode"), AppColors.brand) {
+        modeCard.addView(primaryButton(L.t("Ganti mode", "Switch mode"), R.drawable.ic_sync) {
             prefs.whitelistMode = !prefs.whitelistMode
             renderRules()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-        modeActions.addView(pillButton(L.t("Kembali", "Back"), Color.parseColor("#475569")) { finish() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
-        modeCard.addView(modeActions)
+        })
         root.addView(modeCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
 
         root.addView(titleRow(
@@ -99,7 +103,12 @@ class RulesActivity : Activity() {
     private fun renderRules() {
         modeCardText.text = if (prefs.whitelistMode) L.t("Whitelist aktif", "Whitelist active") else L.t("Blacklist aktif", "Blacklist active")
         if (!::list.isInitialized) return
-        rulesLoader.load({ repo.getObservedApps() }) { showRules(it) }
+        val appContext = applicationContext
+        rulesLoader.load({
+            val apps = repo.getObservedApps()
+            apps.forEach { AppIcons.preload(appContext, it.packageName) }
+            apps
+        }) { showRules(it) }
     }
 
     private fun showRules(apps: List<AppRule>) {
@@ -117,7 +126,11 @@ class RulesActivity : Activity() {
             setPadding(dp(14), dp(14), dp(14), dp(14))
             cardBackground(this@RulesActivity)
         }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(AppIcons.avatar(this, app.packageName, app.appName, 44), LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(12) })
         val textWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         textWrap.addView(TextView(this).apply {
             text = app.appName.ifBlank { app.packageName }
@@ -140,17 +153,16 @@ class RulesActivity : Activity() {
             setTextColor(AppColors.textSecondary)
             setPadding(0, dp(8), 0, dp(10))
         })
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(pillButton("Normal", Color.parseColor("#64748B")) {
-            Bg.run { repo.setRule(app.packageName, app.appName, AppRule.MODE_NORMAL) }; renderRules()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
-        row.addView(pillButton("Allow", AppColors.green) {
-            Bg.run { repo.setRule(app.packageName, app.appName, AppRule.MODE_ALLOW) }; renderRules()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
-        row.addView(pillButton("Block", AppColors.red) {
-            Bg.run { repo.setRule(app.packageName, app.appName, AppRule.MODE_BLOCK) }; renderRules()
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) })
-        card.addView(row)
+        val modes = listOf(AppRule.MODE_NORMAL, AppRule.MODE_ALLOW, AppRule.MODE_BLOCK)
+        card.addView(
+            segmented(
+                listOf("Normal", "Allow", "Block"),
+                modes.indexOf(app.mode),
+                listOf(R.drawable.ic_rule, R.drawable.ic_check_circle, R.drawable.ic_block)
+            ) { index ->
+                Bg.run { repo.setRule(app.packageName, app.appName, modes[index]) }; renderRules()
+            }
+        )
         return card
     }
 

@@ -1,3 +1,5 @@
 <resources>
-    <color name="brand_blue">#D4AF37</color>
+    <color name="brand_blue">#0EA5E9</color>
+    <color name="sky_bg">#F2F9FF</color>
+    <color name="night_bg">#0A1420</color>
 </resources>

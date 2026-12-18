@@ -61,3 +61,7 @@ android.nonTransitiveRClass=true
 ## Catatan
 
 Aplikasi tidak memakai permission INTERNET. Semua data notifikasi disimpan lokal di SQLite.
+
+## Lisensi pihak ketiga
+
+Ikon antarmuka berasal dari [Material Symbols](https://github.com/google/material-design-icons) oleh Google, berlisensi Apache License 2.0.
