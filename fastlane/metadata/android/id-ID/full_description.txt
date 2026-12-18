@@ -7,7 +7,8 @@ Fitur:
 - Pencarian catatan notifikasi
 - Pengelompokan berdasarkan nama aplikasi dan judul notifikasi
 - Whitelist dan blacklist aplikasi
-- Dukungan mode gelap
+- Antarmuka biru langit dan putih dengan tema terang, gelap, dan ikuti sistem
+- Bahasa Inggris dan Indonesia (mengikuti bahasa perangkat)
 - Pengelolaan riwayat notifikasi
 - Tanpa iklan
 - Tanpa tracking
@@ -17,4 +18,4 @@ Privasi:
 Notif Logs menyimpan data notifikasi secara lokal di perangkat. Aplikasi ini tidak mengunggah, membagikan, melacak, atau mengirim data notifikasi ke layanan pihak ketiga.
 
 Kode sumber:
-https://github.com/arfoxcode/notiflogs
+https://github.com/arfoxcode/notif-logs

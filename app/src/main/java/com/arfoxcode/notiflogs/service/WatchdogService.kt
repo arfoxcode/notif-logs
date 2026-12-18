@@ -123,7 +123,7 @@ class WatchdogService : Service() {
             val appContext = applicationContext
             Bg.run {
                 runCatching { NotificationRepository(appContext).pruneOldIfNeeded() }
-                    .onFailure { RuntimeLogger.e(appContext, TAG, "Prune data lama gagal", it) }
+                    .onFailure { RuntimeLogger.e(appContext, TAG, L.t("Prune data lama gagal", "Pruning old data failed"), it) }
             }
             refreshForegroundNotification(enabled)
             scheduleHealthCheck(this)
@@ -198,8 +198,8 @@ class WatchdogService : Service() {
                     appContext.startService(intent)
                 }
             }.onFailure {
-                AppPrefs(appContext).markServiceStartFailure(it.javaClass.simpleName + ": " + (it.message ?: "tanpa pesan"))
-                RuntimeLogger.e(appContext, TAG, "Gagal start WatchdogService", it)
+                AppPrefs(appContext).markServiceStartFailure(it.javaClass.simpleName + ": " + (it.message ?: L.t("tanpa pesan", "no message")))
+                RuntimeLogger.e(appContext, TAG, L.t("Gagal start WatchdogService", "Failed to start WatchdogService"), it)
             }
         }
 
@@ -210,8 +210,8 @@ class WatchdogService : Service() {
                 val intent = Intent(appContext, WatchdogService::class.java).apply { action = ACTION_FORCE_HEALTH_CHECK }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) appContext.startForegroundService(intent) else appContext.startService(intent)
             }.onFailure {
-                AppPrefs(appContext).markServiceStartFailure(it.javaClass.simpleName + ": " + (it.message ?: "tanpa pesan"))
-                RuntimeLogger.e(appContext, TAG, "Gagal force health check", it)
+                AppPrefs(appContext).markServiceStartFailure(it.javaClass.simpleName + ": " + (it.message ?: L.t("tanpa pesan", "no message")))
+                RuntimeLogger.e(appContext, TAG, L.t("Gagal force health check", "Forced health check failed"), it)
             }
         }
 
@@ -233,7 +233,7 @@ class WatchdogService : Service() {
                 } else {
                     alarm.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
                 }
-            }.onFailure { RuntimeLogger.e(appContext, TAG, "Gagal jadwalkan heartbeat", it) }
+            }.onFailure { RuntimeLogger.e(appContext, TAG, L.t("Gagal jadwalkan heartbeat", "Failed to schedule heartbeat"), it) }
         }
 
         fun scheduleSoftRestart(context: Context, delayMs: Long = 5_000L) {
@@ -248,7 +248,7 @@ class WatchdogService : Service() {
                 )
                 val alarm = appContext.getSystemService(AlarmManager::class.java)
                 alarm.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delayMs, pendingIntent)
-            }.onFailure { RuntimeLogger.e(appContext, TAG, "Gagal jadwalkan soft restart", it) }
+            }.onFailure { RuntimeLogger.e(appContext, TAG, L.t("Gagal jadwalkan soft restart", "Failed to schedule soft restart"), it) }
         }
 
         /** Mematikan lalu menyalakan komponen listener agar sistem memeriksa ulang dan mengikatnya kembali. */
@@ -258,13 +258,13 @@ class WatchdogService : Service() {
                 val component = ComponentName(context, NotificationCaptureService::class.java)
                 pm.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
                 pm.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-            }.onFailure { RuntimeLogger.e(context, TAG, "Gagal toggle komponen listener", it) }
+            }.onFailure { RuntimeLogger.e(context, TAG, L.t("Gagal toggle komponen listener", "Failed to toggle listener component"), it) }
         }
 
         fun requestListenerRebind(context: Context) {
             runCatching {
                 NotificationListenerServiceAccessor.requestRebind(context)
-            }.onFailure { RuntimeLogger.e(context, TAG, "Gagal requestRebind listener", it) }
+            }.onFailure { RuntimeLogger.e(context, TAG, L.t("Gagal requestRebind listener", "Failed to request listener rebind"), it) }
         }
 
         fun isNotificationAccessEnabled(context: Context): Boolean {

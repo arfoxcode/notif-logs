@@ -86,7 +86,7 @@ class ChatActivity : Activity() {
         top.addView(AppIcons.avatar(this, packageNameArg, appNameArg, 40), LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(12) })
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(TextView(this).apply {
-            text = titleArg.ifBlank { L.untitled() }
+            text = L.displayTitle(titleArg)
             textSize = 18f
             setTextColor(AppColors.textPrimary)
             bold()
