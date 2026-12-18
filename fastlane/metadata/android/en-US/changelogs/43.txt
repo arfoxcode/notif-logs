@@ -1,0 +1,5 @@
+New sky-blue and white look with a night theme (follow system, light or dark), new icons and app logo, app logos in thread lists, and a redesigned home screen.
+
+Also includes the 2.6 fixes: smarter watchdog, repeated messages no longer dropped as duplicates, faster thread list, a smaller database, and safer search.
+
+The app ID is now com.arfoxcode.notiflogs, so it installs as a separate app from older versions.

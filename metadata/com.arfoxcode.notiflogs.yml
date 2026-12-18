@@ -8,8 +8,8 @@ IssueTracker: https://github.com/arfoxcode/notif-logs/issues
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: '2.6'
-CurrentVersionCode: 42
+CurrentVersion: '2.7'
+CurrentVersionCode: 43
 
 Summary: Local notification history manager
 Description: |-
@@ -29,4 +29,8 @@ Builds:
   - versionName: '2.6'
     versionCode: 42
     commit: 7136da4b952e43bc068e48b4a40b892e77b6ab32
+    gradle: yes
+  - versionName: '2.7'
+    versionCode: 43
+    commit: v2.7.0
     gradle: yes
