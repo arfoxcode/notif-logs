@@ -1,5 +1,6 @@
 package com.arfoxcode.notiflogs.service
 
+import com.arfoxcode.notiflogs.util.L
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -24,8 +25,8 @@ class BootReceiver : BroadcastReceiver() {
                 }
                 WatchdogService.scheduleHealthCheck(context)
                 runCatching { WatchdogService.start(context) }
-                    .onSuccess { RuntimeLogger.i(context, TAG, "Watchdog dimulai dari broadcast: $action") }
-                    .onFailure { RuntimeLogger.e(context, TAG, "Gagal mulai watchdog dari broadcast: $action", it) }
+                    .onSuccess { RuntimeLogger.i(context, TAG, L.t("Watchdog dimulai dari broadcast: $action", "Watchdog started from broadcast: $action")) }
+                    .onFailure { RuntimeLogger.e(context, TAG, L.t("Gagal mulai watchdog dari broadcast: $action", "Failed to start watchdog from broadcast: $action"), it) }
             }
             else -> Unit
         }

@@ -350,7 +350,7 @@ class MainActivity : Activity() {
 
             val center = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             center.addView(TextView(this).apply {
-                text = thread.title.ifBlank { L.untitled() }
+                text = L.displayTitle(thread.title)
                 textSize = 16f
                 setTextColor(AppColors.textPrimary)
                 bold()

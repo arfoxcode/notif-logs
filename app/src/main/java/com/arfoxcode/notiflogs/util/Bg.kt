@@ -28,7 +28,7 @@ object Bg {
             try {
                 block()
             } catch (e: Exception) {
-                Log.e(TAG, "Task gagal", e)
+                Log.e(TAG, "Task failed", e)
             }
         }
     }
@@ -39,7 +39,7 @@ object Bg {
             val result = try {
                 work()
             } catch (e: Exception) {
-                Log.e(TAG, "Load gagal", e)
+                Log.e(TAG, "Load failed", e)
                 return@execute
             }
             main.post { if (!owner.isFinishing && !owner.isDestroyed) done(result) }
@@ -59,7 +59,7 @@ object Bg {
                 val result = try {
                     work()
                 } catch (e: Exception) {
-                    Log.e(TAG, "Load gagal", e)
+                    Log.e(TAG, "Load failed", e)
                     return@execute
                 }
                 Bg.main.post {

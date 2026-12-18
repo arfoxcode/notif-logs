@@ -14,6 +14,7 @@ object L {
     fun yesNo(value: Boolean): String = if (value) t("Aktif", "On") else t("Mati", "Off")
     fun none(): String = t("Belum ada", "None yet")
     fun untitled(): String = t("(Tanpa judul)", "(No title)")
+    fun displayTitle(title: String): String = if (title.isBlank() || title == TextCleaner.UNTITLED) untitled() else title
     fun noText(): String = t("(Tanpa isi teks)", "(No text)")
     fun hiddenPreview(): String = t("Preview disembunyikan", "Preview hidden")
 }

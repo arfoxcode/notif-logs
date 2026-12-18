@@ -20,7 +20,7 @@ class NotificationCaptureService : NotificationListenerService() {
         RuntimeLogger.i(this, TAG, L.t("NotificationCaptureService dibuat", "NotificationCaptureService created"))
         WatchdogService.scheduleHealthCheck(this)
         runCatching { WatchdogService.start(this) }
-            .onFailure { RuntimeLogger.e(this, TAG, "Gagal mulai watchdog dari listener", it) }
+            .onFailure { RuntimeLogger.e(this, TAG, L.t("Gagal mulai watchdog dari listener", "Failed to start watchdog from listener"), it) }
     }
 
     override fun onListenerConnected() {
@@ -38,8 +38,8 @@ class NotificationCaptureService : NotificationListenerService() {
                     scanned++
                     if (repo.saveFromStatusBarNotification(sbn)) inserted++
                 }
-                RuntimeLogger.i(this, TAG, "Sync active notifications selesai: $inserted/$scanned tersimpan")
-            }.onFailure { RuntimeLogger.e(this, TAG, "Gagal sync active notifications", it) }
+                RuntimeLogger.i(this, TAG, L.t("Sync active notifications selesai: $inserted/$scanned tersimpan", "Active notification sync finished: $inserted/$scanned saved"))
+            }.onFailure { RuntimeLogger.e(this, TAG, L.t("Gagal sync active notifications", "Failed to sync active notifications"), it) }
         }
     }
 
@@ -62,7 +62,7 @@ class NotificationCaptureService : NotificationListenerService() {
             runCatching {
                 val inserted = repo.saveFromStatusBarNotification(sbn)
                 if (inserted) RuntimeLogger.i(this, TAG, L.t("Notif dicatat dari ${sbn.packageName}", "Notification recorded from ${sbn.packageName}"))
-            }.onFailure { RuntimeLogger.e(this, TAG, "Gagal mencatat notification dari ${sbn.packageName}", it) }
+            }.onFailure { RuntimeLogger.e(this, TAG, L.t("Gagal mencatat notification dari ${sbn.packageName}", "Failed to record notification from ${sbn.packageName}"), it) }
         }
     }
 

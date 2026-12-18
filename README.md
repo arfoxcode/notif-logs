@@ -1,48 +1,58 @@
 # Notif Logs v2.7
 
-Notif Logs adalah aplikasi Android lokal untuk mencatat dan mengelola notifikasi dalam bentuk thread/chat.
+**English** · [Bahasa Indonesia](README.id.md)
 
-## Perubahan v2.7
+Notif Logs is a local-only Android app that records your notifications and organizes them as chat-style threads.
+It uses Android's Notification Listener Service and keeps everything on your device.
 
-- Tampilan baru bertema biru langit dan putih, dengan mode malam berwarna navy. Tema bisa diatur: Ikuti sistem, Terang, atau Gelap (Pengaturan, atau tombol bulan/matahari di kartu utama). Pilihan dark mode dari versi lama tetap dihormati.
-- 36 ikon baru (Material Symbols, Apache 2.0), ikon aplikasi adaptive baru, dan ikon status bar berupa siluet lonceng.
-- Layar utama: kartu status bergradien, ubin aksi cepat, kartu statistik berikon, kolom cari dengan tombol hapus, dan navigasi bawah berikon.
-- Logo aplikasi sumber notifikasi tampil di daftar thread, daftar aturan, dan layar chat (huruf pertama bila logo tidak tersedia).
-- Setiap layar dalam memakai header dengan tombol kembali; tombol "Kembali" di bawah dihapus. Pengaturan memakai saklar sungguhan dan kontrol kapsul untuk pilihan dedup, window, retensi, dan aturan aplikasi.
-- ID paket berubah menjadi `com.arfoxcode.notiflogs` (persiapan F-Droid), dan proyek kini memakai Gradle wrapper.
+**Privacy:** the app does not request the INTERNET permission. All notification data is stored locally in SQLite.
+No ads, no tracking, no external server.
 
-### Catatan upgrade ke v2.7
+**Language:** the app follows your device language (English or Indonesian; every other language falls back to English).
+On Android 13 and later you can pick a language per app in system Settings > Apps > Notif Logs > Language.
 
-- Karena ID paket berubah, v2.7 terpasang sebagai aplikasi terpisah dari versi lama (`com.navre.notiflogs`). Data tidak otomatis pindah, dan versi lama bisa dihapus setelah Anda yakin tidak membutuhkannya lagi.
-- Versi 2.6 tidak pernah dirilis terpisah; perubahannya (di bawah) ikut masuk ke v2.7.
+## What's new in v2.7
 
-## Perubahan v2.6
+- New sky-blue and white look with a deep-navy night theme. Choose Follow system, Light, or Dark in Settings, or use the moon/sun button on the main card. An explicit dark-mode choice from older versions is kept.
+- 36 new icons (Material Symbols, Apache 2.0), a new adaptive app icon, and a bell-silhouette status bar icon.
+- Main screen: gradient status card, quick-action tiles, icon stat cards, a search field with a clear button, and an icon bottom navigation.
+- The source app's logo is shown in the thread list, the rules list, and the chat screen (first letter if the logo is unavailable).
+- Every inner screen uses a header with a back arrow. Settings uses real switches and segmented controls for dedup, window, retention, and app rules.
+- The package ID is now `com.arfoxcode.notiflogs` (F-Droid preparation) and the project uses the Gradle wrapper.
 
-- Watchdog hanya melakukan rebind saat listener benar-benar terputus, dengan masa tenggang awal 60 detik dan cooldown 2 menit. Sebelumnya listener sehat dianggap stale setelah 6 menit sehingga rebind dan log WARN muncul tiap 30 detik.
-- Dedup tidak lagi membuang pesan identik yang dikirim di waktu berbeda pada percakapan yang sama (kunci notifikasi kini selalu dipasangkan dengan waktu notifikasi). Mode AGGRESSIVE kini benar-benar berbeda dari NORMAL, dan tombol Bersihkan tidak lagi menghapus pesan berulang.
-- Semua akses database berjalan di thread terpisah; kotak pencarian di-debounce 250 ms.
-- Daftar thread dimuat dengan satu query, bukan satu query per thread.
-- Database v5: index pencarian yang tidak terpakai dihapus, kolom `raw` hanya terisi saat debug logging aktif, dan VACUUM dijalankan sekali setelah migrasi. Pencarian kini aman untuk karakter `%` dan `_`.
-- Status runtime yang sering berubah ditulis ke SharedPreferences secara berkelompok (maksimal tiap 5 detik).
-- Workflow baru "Build Check" memeriksa kompilasi pada setiap pull request.
+### Upgrade notes for v2.7
 
-### Catatan upgrade ke v2.6
+- Because the package ID changed, v2.7 installs as a separate app from older versions (`com.navre.notiflogs`). Data is not migrated automatically; you can remove the old app once you no longer need it.
+- Notification access has to be granted again for the new app.
+- Version 2.6 was never released on its own; its changes (below) are part of v2.7.
 
-- Migrasi database v5 mengosongkan kolom `raw` pada semua catatan lama secara permanen. Cadangkan `notif_logs.db` lebih dulu bila perlu.
-- Pembaruan di atas versi yang sudah terpasang hanya berhasil bila APK baru ditandatangani dengan kunci yang sama. Jika tidak, Android menolak update dan menghapus aplikasi berarti menghapus datanya.
+## What's new in v2.6
 
-## Fokus update v2.4
+- The watchdog only rebinds when the listener is really disconnected, with a 60-second startup grace period and a cooldown. Previously a healthy listener was treated as stale after 6 minutes, causing a rebind and a WARN log every 30 seconds.
+- Dedup no longer drops identical messages sent at different times in the same conversation (the notification key is now always paired with the notification time). AGGRESSIVE mode now really differs from NORMAL, and the Clean button no longer deletes repeated messages.
+- All database access runs on a separate thread; the search boxes are debounced by 250 ms.
+- The thread list is loaded with one query instead of one query per thread.
+- Database v5: the unused search index was removed, the `raw` column is only filled while debug logging is on, and VACUUM runs once after the migration. Search is now safe for the `%` and `_` characters.
+- Frequently changing runtime status is written to SharedPreferences in batches (at most every 5 seconds).
+- A new "Build Check" workflow verifies that every pull request compiles.
 
-- Thread/catatan notifikasi sekarang memakai kombinasi **judul + nama aplikasi**.
-- Nama package tetap disimpan untuk rules/debug internal, tetapi tidak lagi menjadi identitas utama catatan UI.
-- Filter group summary untuk mengurangi notifikasi dobel dari aplikasi chat.
-- Parser MessagingStyle untuk mengambil isi pesan dari notifikasi chat modern.
-- Dedup mode: SAFE, NORMAL, AGGRESSIVE.
-- Dedup window bisa diatur: 5s, 30s, 60s, 120s.
-- Settings baru untuk capture ongoing, retention, hide preview, debug logging.
-- Diagnostics baru untuk melihat listener, battery, last capture, last saved, last skip, dan alasan skip terakhir.
-- Runtime logging lebih hemat, INFO detail hanya disimpan saat debug logging aktif.
-- gradle.properties diringankan untuk build di HP RAM kecil/JStudio.
+### Upgrade notes for v2.6
+
+- Database migration v5 permanently clears the `raw` column of all existing records. Back up `notif_logs.db` first if you need it.
+- An update over an installed version only works if the new APK is signed with the same key. Otherwise Android rejects the update, and uninstalling the app removes its data.
+
+## v2.4 highlights
+
+- Threads/records now use the combination of **title + app name**.
+- The package name is still stored for internal rules/debugging but is no longer the primary identity of a UI record.
+- Group-summary filter to reduce duplicate notifications from chat apps.
+- MessagingStyle parser to read message text from modern chat notifications.
+- Dedup modes: SAFE, NORMAL, AGGRESSIVE.
+- Configurable dedup window: 5s, 30s, 60s, 120s.
+- New settings for ongoing capture, retention, hide preview, and debug logging.
+- New Diagnostics screen: listener, battery, last capture, last saved, last skip, and the last skip reason.
+- Leaner runtime logging; detailed INFO logs are only stored while debug logging is on.
+- `gradle.properties` tuned for builds on low-RAM phones/JStudio.
 
 ## Package
 
@@ -50,15 +60,15 @@ Notif Logs adalah aplikasi Android lokal untuk mencatat dan mengelola notifikasi
 
 ## Build
 
-Gunakan Gradle Wrapper agar versi Gradle konsisten:
+Use the Gradle Wrapper so the Gradle version stays consistent:
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-Project ini memakai Kotlin + Android Gradle Plugin dan ditargetkan untuk JStudio/Android Studio.
+The project uses Kotlin and the Android Gradle Plugin, and targets JStudio/Android Studio.
 
-Rekomendasi `gradle.properties` sudah disetel untuk RAM kecil:
+The recommended `gradle.properties` is tuned for low RAM:
 
 ```properties
 org.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8
@@ -72,10 +82,12 @@ kotlin.incremental=true
 android.nonTransitiveRClass=true
 ```
 
-## Catatan
+## Translations
 
-Aplikasi tidak memakai permission INTERNET. Semua data notifikasi disimpan lokal di SQLite.
+User-visible text lives in `res/values/strings.xml` (English, the default) with Indonesian in `res/values-in/strings.xml`, and
+in the code as `L.t("Indonesian", "English")` pairs (`util/LocaleText.kt`). Any language other than Indonesian shows English.
+Adding more languages is welcome; it will need those pairs to move into string resources first.
 
-## Lisensi pihak ketiga
+## Third-party licenses
 
-Ikon antarmuka berasal dari [Material Symbols](https://github.com/google/material-design-icons) oleh Google, berlisensi Apache License 2.0.
+The interface icons come from [Material Symbols](https://github.com/google/material-design-icons) by Google, licensed under the Apache License 2.0.

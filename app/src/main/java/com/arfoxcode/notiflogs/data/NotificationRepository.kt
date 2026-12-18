@@ -456,7 +456,7 @@ class NotificationRepository(private val context: Context) {
                 L.t("VACUUM selesai: ${before / 1024} KB menjadi ${file.length() / 1024} KB", "VACUUM done: ${before / 1024} KB to ${file.length() / 1024} KB"),
                 always = true
             )
-        }.onFailure { RuntimeLogger.e(context, "DB", "VACUUM gagal", it) }
+        }.onFailure { RuntimeLogger.e(context, "DB", L.t("VACUUM gagal", "VACUUM failed"), it) }
     }
 
     fun pruneOld(): Int {
