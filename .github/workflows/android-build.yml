@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to upload APK to, example: v2.4.0"
+        description: "Release tag to upload APK to, example: v2.7.1"
         required: true
         type: string
 
@@ -34,19 +34,61 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v3
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
+      # Bila secret keystore sudah diatur, APK rilis ditandatangani dengan kunci tetap.
+      # Bila belum, alur lama tetap jalan (APK debug) dengan peringatan.
+      - name: Prepare signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secret KEYSTORE_BASE64 belum diatur. Membangun APK debug (kunci acak, tidak cocok untuk pembaruan jangka panjang). Lihat RELEASING.md."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease
+          else
+            ./gradlew assembleDebug
+          fi
 
       - name: Prepare APK
         run: |
           mkdir -p release
-          cp app/build/outputs/apk/debug/*.apk release/notif-logs-debug.apk
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            cp app/build/outputs/apk/release/app-release.apk release/notif-logs-release.apk
+          else
+            cp app/build/outputs/apk/debug/*.apk release/notif-logs-debug.apk
+          fi
+
+      - name: Verify signature and show fingerprint
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs release/notif-logs-release.apk | tee "$RUNNER_TEMP/certs.txt"
+          {
+            echo "### Sidik jari tanda tangan APK rilis"
+            echo '```'
+            grep -E "SHA-256" "$RUNNER_TEMP/certs.txt"
+            echo '```'
+            echo "Bandingkan dengan sidik jari yang dicatat saat keystore dibuat."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: notif-logs-debug-apk
-          path: release/notif-logs-debug.apk
+          name: notif-logs-apk
+          path: release/*.apk
 
       - name: Upload APK to GitHub Release
         env:
@@ -56,9 +98,9 @@ jobs:
         run: |
           TAG="${RELEASE_TAG:-$INPUT_TAG}"
           if [ -z "$TAG" ]; then
-            echo "No release tag was provided. Use workflow_dispatch with a tag like v2.4.0."
+            echo "No release tag was provided. Use workflow_dispatch with a tag like v2.7.1."
             exit 1
           fi
 
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Notif Logs $TAG" --notes "APK build from GitHub Actions."
-          gh release upload "$TAG" release/notif-logs-debug.apk --clobber
+          gh release upload "$TAG" release/*.apk --clobber
