@@ -1,5 +1,6 @@
 package com.arfoxcode.notiflogs.service
 
+import android.content.pm.PackageManager
 import com.arfoxcode.notiflogs.util.Bg
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -79,13 +80,43 @@ class WatchdogService : Service() {
             if (!enabled) {
                 RuntimeLogger.w(this, TAG, L.t("Akses notification listener belum aktif", "Notification listener access is not enabled"))
             } else if (prefs.keepAliveEnabled && prefs.aggressiveSelfHeal) {
-                val inStartupGrace = now - prefs.lastWatchdogStartAt < STARTUP_GRACE_MS
-                val inCooldown = now - prefs.lastSelfHealAt < SELF_HEAL_COOLDOWN_MS
-                if (!NotificationCaptureService.isListenerConnected() && !inStartupGrace && !inCooldown) {
-                    // lastSelfHealAt = waktu percobaan terakhir; requestRebind tidak mengembalikan hasil.
-                    prefs.lastSelfHealAt = now
-                    requestListenerRebind(this)
-                    RuntimeLogger.w(this, TAG, L.t("Self-heal: listener tidak tersambung, requestRebind ($reason)", "Self-heal: listener not connected, requestRebind ($reason)"))
+                if (NotificationCaptureService.isEffectivelyConnected(this)) {
+                    if (healAttempts > 0) {
+                        RuntimeLogger.i(
+                            this, TAG,
+                            L.t("Listener pulih setelah $healAttempts percobaan self-heal", "Listener recovered after $healAttempts self-heal attempts"),
+                            always = true
+                        )
+                    }
+                    healAttempts = 0
+                    outageSince = 0L
+                } else if (now - prefs.lastWatchdogStartAt >= STARTUP_GRACE_MS) {
+                    if (outageSince == 0L) outageSince = now
+                    val forced = reason == ACTION_FORCE_HEALTH_CHECK
+                    // Jeda antar percobaan membesar (2, 4, 8, lalu maksimal 15 menit) agar sistem tidak digedor terus.
+                    val cooldown = minOf(SELF_HEAL_BASE_MS shl minOf(healAttempts, 3), SELF_HEAL_MAX_MS)
+                    if (forced || now - prefs.lastSelfHealAt >= cooldown) {
+                        healAttempts++
+                        prefs.lastSelfHealAt = now
+                        // requestRebind saja sering tidak cukup bila sistem mengira listener masih terikat. Setelah beberapa
+                        // kali gagal (atau saat dipicu manual), matikan lalu nyalakan komponen listener, maksimal tiap 15 menit.
+                        val toggle = forced || (healAttempts >= TOGGLE_AFTER_ATTEMPTS && now - prefs.lastComponentToggleAt >= TOGGLE_MIN_INTERVAL_MS)
+                        if (toggle) {
+                            prefs.lastComponentToggleAt = now
+                            toggleListenerComponent(this)
+                        }
+                        requestListenerRebind(this)
+                        // Log hanya di awal gangguan dan sesekali sesudahnya, supaya Logs tidak dibanjiri.
+                        if (healAttempts <= 3 || healAttempts % 10 == 0) {
+                            val minutes = (now - outageSince) / 60_000L
+                            val actionId = if (toggle) "toggle komponen + requestRebind" else "requestRebind"
+                            val actionEn = if (toggle) "component toggle + requestRebind" else "requestRebind"
+                            RuntimeLogger.w(
+                                this, TAG,
+                                L.t("Self-heal #$healAttempts: listener belum tersambung ($minutes menit); $actionId ($reason)", "Self-heal #$healAttempts: listener not connected ($minutes min); $actionEn ($reason)")
+                            )
+                        }
+                    }
                 }
             }
 
@@ -143,7 +174,16 @@ class WatchdogService : Service() {
         private const val NOTIF_ID = 4207
         private const val TICK_MS = 30_000L
         private const val HEARTBEAT_MS = 10L * 60L * 1000L
-        private const val SELF_HEAL_COOLDOWN_MS = 2L * 60L * 1000L
+        private const val SELF_HEAL_BASE_MS = 2L * 60L * 1000L
+        private const val SELF_HEAL_MAX_MS = 15L * 60L * 1000L
+        private const val TOGGLE_AFTER_ATTEMPTS = 3
+        private const val TOGGLE_MIN_INTERVAL_MS = 15L * 60L * 1000L
+
+        // Status gangguan listener (di memori; dihitung ulang bila proses restart).
+        @Volatile private var healAttempts = 0
+        @Volatile private var outageSince = 0L
+
+        fun selfHealAttempts(): Int = healAttempts
         private const val STARTUP_GRACE_MS = 60_000L
         const val ACTION_FORCE_HEALTH_CHECK = "com.arfoxcode.notiflogs.FORCE_HEALTH_CHECK"
 
@@ -209,6 +249,16 @@ class WatchdogService : Service() {
                 val alarm = appContext.getSystemService(AlarmManager::class.java)
                 alarm.set(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delayMs, pendingIntent)
             }.onFailure { RuntimeLogger.e(appContext, TAG, "Gagal jadwalkan soft restart", it) }
+        }
+
+        /** Mematikan lalu menyalakan komponen listener agar sistem memeriksa ulang dan mengikatnya kembali. */
+        fun toggleListenerComponent(context: Context) {
+            runCatching {
+                val pm = context.packageManager
+                val component = ComponentName(context, NotificationCaptureService::class.java)
+                pm.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+            }.onFailure { RuntimeLogger.e(context, TAG, "Gagal toggle komponen listener", it) }
         }
 
         fun requestListenerRebind(context: Context) {

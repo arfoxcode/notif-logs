@@ -1,5 +1,7 @@
 package com.arfoxcode.notiflogs.service
 
+import android.content.Context
+import android.app.ActivityManager
 import com.arfoxcode.notiflogs.util.Bg
 import android.content.Intent
 import android.service.notification.NotificationListenerService
@@ -23,7 +25,7 @@ class NotificationCaptureService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        connected = true
+        activeInstance = this
         prefs.lastListenerConnectedAt = System.currentTimeMillis()
         WatchdogService.scheduleHealthCheck(this)
         RuntimeLogger.i(this, TAG, L.t("Notification listener tersambung", "Notification listener connected"))
@@ -43,11 +45,15 @@ class NotificationCaptureService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
-        connected = false
+        releaseIfActive()
         prefs.lastListenerDisconnectedAt = System.currentTimeMillis()
         WatchdogService.scheduleHealthCheck(this, 60_000L)
         RuntimeLogger.w(this, TAG, L.t("Notification listener terputus; coba rebind saat sistem mengizinkan", "Notification listener disconnected; will rebind when system allows"))
         NotificationListenerService.requestRebind(android.content.ComponentName(this, NotificationCaptureService::class.java))
+    }
+
+    private fun releaseIfActive() {
+        if (activeInstance === this) activeInstance = null
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -71,7 +77,7 @@ class NotificationCaptureService : NotificationListenerService() {
 
     override fun onDestroy() {
         // Service bisa dihancurkan tanpa melewati onListenerDisconnected().
-        connected = false
+        releaseIfActive()
         prefs.flushStatus()
         super.onDestroy()
     }
@@ -81,8 +87,26 @@ class NotificationCaptureService : NotificationListenerService() {
 
         // Keadaan koneksi listener saat ini (bukan waktu terakhir connect).
         // Dibaca WatchdogService, ditulis hanya oleh service ini.
-        @Volatile private var connected = false
+        // Instance yang saat ini tersambung. Dilacak per instance (bukan Boolean) agar onDestroy() instance lama
+        // tidak menimpa status instance baru yang sudah tersambung.
+        @Volatile private var activeInstance: NotificationCaptureService? = null
 
-        fun isListenerConnected(): Boolean = connected
+        fun isListenerConnected(): Boolean = activeInstance != null
+
+        /**
+         * True bila sistem saat ini memegang ikatan (bind) ke service ini. Dibaca dari ActivityManager sehingga
+         * TIDAK bergantung pada callback onListenerConnected. Untuk service milik sendiri, getRunningServices
+         * masih berfungsi walau deprecated sejak API 26.
+         */
+        @Suppress("DEPRECATION")
+        fun isBoundBySystem(context: Context): Boolean = runCatching {
+            val manager = context.getSystemService(ActivityManager::class.java)
+            manager.getRunningServices(Int.MAX_VALUE).any {
+                it.service.className == NotificationCaptureService::class.java.name && it.clientCount > 0
+            }
+        }.getOrDefault(false)
+
+        /** Dua sumber kebenaran: callback ATAU ikatan sistem. Cukup salah satu agar tidak memberi alarm palsu. */
+        fun isEffectivelyConnected(context: Context): Boolean = isListenerConnected() || isBoundBySystem(context)
     }
 }

@@ -1,5 +1,7 @@
 package com.arfoxcode.notiflogs.ui
 
+import com.arfoxcode.notiflogs.service.NotificationCaptureService
+import android.widget.Toast
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -109,6 +111,7 @@ class MainActivity : Activity() {
         addTile(R.drawable.ic_battery_charging_full, L.t("Baterai", "Battery"), false) { requestBatteryExemption() }
         addTile(R.drawable.ic_healing, "Self-heal", false) {
             WatchdogService.forceHealthCheck(this)
+            Toast.makeText(this, L.t("Self-heal dijalankan. Status diperbarui sebentar lagi.", "Self-heal started. Status will refresh shortly."), Toast.LENGTH_SHORT).show()
             refreshStatus()
         }
         addTile(R.drawable.ic_cleaning_services, L.t("Bersihkan", "Clean"), false) { confirmCleanupDuplicates() }
@@ -250,26 +253,36 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun refreshStatus() {
+    private fun refreshStatus(recheck: Boolean = true) {
         val nls = WatchdogService.isNotificationAccessEnabled(this)
         val battery = isIgnoringBatteryOptimizations()
         val now = System.currentTimeMillis()
         val heartbeatFresh = prefs.lastHeartbeatAt > 0L && now - prefs.lastHeartbeatAt < 15L * 60L * 1000L
+        val connected = NotificationCaptureService.isEffectivelyConnected(this)
+        val ready = nls && connected && battery && heartbeatFresh
         statusHeadline.text = when {
-            nls && battery && heartbeatFresh -> L.t("Semua siap", "All set")
-            nls -> L.t("Perlu perhatian", "Needs attention")
-            else -> L.t("Listener belum aktif", "Listener is off")
+            !nls -> L.t("Listener belum aktif", "Listener is off")
+            !connected -> L.t("Listener belum tersambung", "Listener not connected")
+            ready -> L.t("Semua siap", "All set")
+            else -> L.t("Perlu perhatian", "Needs attention")
         }
         statusText.text = when {
-            nls && battery && heartbeatFresh -> L.t("Listener aktif · Baterai aman · Heartbeat OK", "Listener on · Battery safe · Heartbeat OK")
-            nls && battery -> L.t("Listener aktif · Baterai aman · Heartbeat perlu dicek", "Listener on · Battery safe · Heartbeat needs checking")
-            nls -> L.t("Listener aktif · Baterai masih rawan", "Listener on · Battery still risky")
-            else -> L.t("Aktifkan akses notifikasi agar pencatatan berjalan", "Enable notification access so logging can run")
+            !nls -> L.t("Aktifkan akses notifikasi agar pencatatan berjalan", "Enable notification access so logging can run")
+            !connected -> L.t(
+                "Akses sudah diberikan tetapi belum tersambung. Coba ketuk Self-heal, atau matikan lalu nyalakan lagi akses notifikasi.",
+                "Access is granted but the listener is not connected. Try tapping Self-heal, or turn notification access off and on again."
+            )
+            ready -> L.t("Listener tersambung · Baterai aman · Heartbeat OK", "Listener connected · Battery safe · Heartbeat OK")
+            battery -> L.t("Listener tersambung · Baterai aman · Heartbeat perlu dicek", "Listener connected · Battery safe · Heartbeat needs checking")
+            else -> L.t("Listener tersambung · Baterai masih rawan", "Listener connected · Battery still risky")
         }
         permissionChipWrap.removeAllViews()
         permissionChipWrap.addView(
-            if (nls) chip(L.t("Listener aktif", "Listener on"), AppColors.surface, AppColors.green, R.drawable.ic_check_circle)
-            else chip(L.t("Listener mati", "Listener off"), AppColors.surface, AppColors.red, R.drawable.ic_error)
+            when {
+                !nls -> chip(L.t("Listener mati", "Listener off"), AppColors.surface, AppColors.red, R.drawable.ic_error)
+                !connected -> chip(L.t("Belum tersambung", "Not connected"), AppColors.surface, AppColors.orange, R.drawable.ic_warning)
+                else -> chip(L.t("Listener aktif", "Listener on"), AppColors.surface, AppColors.green, R.drawable.ic_check_circle)
+            }
         )
         permissionChipWrap.addView(
             if (battery) chip(L.t("Baterai aman", "Battery safe"), AppColors.surface, AppColors.green, R.drawable.ic_check_circle)
@@ -281,6 +294,11 @@ class MainActivity : Activity() {
             else chip("Heartbeat stale", AppColors.surface, AppColors.orange, R.drawable.ic_warning),
             LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }
         )
+
+        // Tepat setelah aplikasi dibuka, listener bisa butuh beberapa detik untuk tersambung; cek ulang satu kali.
+        if (recheck && nls && !connected) {
+            statusText.postDelayed({ refreshStatus(recheck = false) }, 3000L)
+        }
 
         statsLoader.load({ repo.getDashboardStats() }) { showStats(it) }
     }
