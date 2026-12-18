@@ -1,6 +1,20 @@
-# Notif Logs v2.6
+# Notif Logs v2.7
 
 Notif Logs adalah aplikasi Android lokal untuk mencatat dan mengelola notifikasi dalam bentuk thread/chat.
+
+## Perubahan v2.7
+
+- Tampilan baru bertema biru langit dan putih, dengan mode malam berwarna navy. Tema bisa diatur: Ikuti sistem, Terang, atau Gelap (Pengaturan, atau tombol bulan/matahari di kartu utama). Pilihan dark mode dari versi lama tetap dihormati.
+- 36 ikon baru (Material Symbols, Apache 2.0), ikon aplikasi adaptive baru, dan ikon status bar berupa siluet lonceng.
+- Layar utama: kartu status bergradien, ubin aksi cepat, kartu statistik berikon, kolom cari dengan tombol hapus, dan navigasi bawah berikon.
+- Logo aplikasi sumber notifikasi tampil di daftar thread, daftar aturan, dan layar chat (huruf pertama bila logo tidak tersedia).
+- Setiap layar dalam memakai header dengan tombol kembali; tombol "Kembali" di bawah dihapus. Pengaturan memakai saklar sungguhan dan kontrol kapsul untuk pilihan dedup, window, retensi, dan aturan aplikasi.
+- ID paket berubah menjadi `com.arfoxcode.notiflogs` (persiapan F-Droid), dan proyek kini memakai Gradle wrapper.
+
+### Catatan upgrade ke v2.7
+
+- Karena ID paket berubah, v2.7 terpasang sebagai aplikasi terpisah dari versi lama (`com.navre.notiflogs`). Data tidak otomatis pindah, dan versi lama bisa dihapus setelah Anda yakin tidak membutuhkannya lagi.
+- Versi 2.6 tidak pernah dirilis terpisah; perubahannya (di bawah) ikut masuk ke v2.7.
 
 ## Perubahan v2.6
 

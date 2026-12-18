@@ -1,0 +1,5 @@
+Tampilan baru biru langit dan putih dengan mode malam (ikuti sistem, terang, atau gelap), ikon dan logo baru, logo aplikasi di daftar thread, serta layar utama yang didesain ulang.
+
+Termasuk perbaikan 2.6: watchdog lebih cerdas, pesan berulang tidak lagi dibuang sebagai duplikat, daftar thread lebih cepat, database lebih kecil, dan pencarian lebih aman.
+
+ID aplikasi kini com.arfoxcode.notiflogs, sehingga terpasang terpisah dari versi lama.
