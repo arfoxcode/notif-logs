@@ -1,0 +1,3 @@
+Fixes false "listener not connected" alarms and strengthens recovery: the watchdog backs off, re-toggles the listener component when needed, and the home screen shows the real connection state. Diagnostics shows more listener details.
+
+English is now the default language (Indonesian follows your device language; Android 13+ can pick a language per app).
