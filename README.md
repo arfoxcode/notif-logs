@@ -88,6 +88,10 @@ User-visible text lives in `res/values/strings.xml` (English, the default) with 
 in the code as `L.t("Indonesian", "English")` pairs (`util/LocaleText.kt`). Any language other than Indonesian shows English.
 Adding more languages is welcome; it will need those pairs to move into string resources first.
 
+## Releasing
+
+See [RELEASING.md](RELEASING.md) for how to create the keystore, set the secrets, and publish a new version.
+
 ## Third-party licenses
 
 The interface icons come from [Material Symbols](https://github.com/google/material-design-icons) by Google, licensed under the Apache License 2.0.

@@ -20,6 +20,8 @@ captures/
 # Keystore / secrets
 *.jks
 *.keystore
+*.p12
+notif-logs-keystore/
 keystore.properties
 secrets.properties
 google-services.json
