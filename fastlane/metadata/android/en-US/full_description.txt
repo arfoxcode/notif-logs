@@ -7,7 +7,8 @@ Features:
 - Search notification records
 - Group notifications by app name and notification title
 - Whitelist and blacklist apps
-- Dark mode support
+- Sky-blue and white interface with light, dark, and follow-system themes
+- English and Indonesian (follows your device language)
 - Clear notification history management
 - No ads
 - No tracking
@@ -17,4 +18,4 @@ Privacy:
 Notif Logs stores notification data locally on the device. The app does not upload, share, track, or send notification data to any third-party service.
 
 Source code:
-https://github.com/arfoxcode/notiflogs
+https://github.com/arfoxcode/notif-logs

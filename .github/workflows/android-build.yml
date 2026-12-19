@@ -34,8 +34,8 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v3
 
-      # Bila secret keystore sudah diatur, APK rilis ditandatangani dengan kunci tetap.
-      # Bila belum, alur lama tetap jalan (APK debug) dengan peringatan.
+      # With the keystore secrets set, the release APK is signed with the permanent key.
+      # Without them the old flow still works (debug APK) and a warning is shown.
       - name: Prepare signing key
         id: signing
         env:
@@ -46,7 +46,7 @@ jobs:
             echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Secret KEYSTORE_BASE64 belum diatur. Membangun APK debug (kunci acak, tidak cocok untuk pembaruan jangka panjang). Lihat RELEASING.md."
+            echo "::warning::Secret KEYSTORE_BASE64 is not set. Building a debug APK (random key, not suitable for long-term updates). See RELEASING.md."
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -77,11 +77,11 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs release/notif-logs-release.apk | tee "$RUNNER_TEMP/certs.txt"
           {
-            echo "### Sidik jari tanda tangan APK rilis"
+            echo "### Release APK signing certificate fingerprint"
             echo '```'
             grep -E "SHA-256" "$RUNNER_TEMP/certs.txt"
             echo '```'
-            echo "Bandingkan dengan sidik jari yang dicatat saat keystore dibuat."
+            echo "Compare it with the fingerprint recorded when the keystore was created."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact

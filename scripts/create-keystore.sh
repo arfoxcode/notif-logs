@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Membuat keystore rilis Notif Logs DI PERANGKAT ANDA.
-# Kunci privat sengaja tidak dibuat di chat/CI: kunci ini menentukan identitas aplikasi selamanya.
+# Creates the Notif Logs release keystore ON YOUR OWN DEVICE.
+# The private key is deliberately not created in a chat or in CI: it defines the app's identity forever.
 #
-# Kebutuhan (Termux):  pkg install openjdk-17 coreutils
-# Opsional (kirim otomatis ke GitHub Secrets):  pkg install gh   lalu   gh auth login
+# Requirements (Termux):  pkg install openjdk-17 coreutils
+# Optional (uploads GitHub Secrets for you):  pkg install gh   then   gh auth login
 #
-# Pemakaian:  bash scripts/create-keystore.sh
+# Usage:  bash scripts/create-keystore.sh
 set -euo pipefail
 
 REPO="${REPO:-arfoxcode/notif-logs}"
@@ -14,15 +14,15 @@ ALIAS="${KEY_ALIAS:-notiflogs}"
 JKS="$DIR/notif-logs-release.jks"
 
 need() {
-  command -v "$1" >/dev/null 2>&1 || { echo "Perlu '$1'. $2" >&2; exit 1; }
+  command -v "$1" >/dev/null 2>&1 || { echo "'$1' is required. $2" >&2; exit 1; }
 }
 need keytool "Termux: pkg install openjdk-17"
 need base64 "Termux: pkg install coreutils"
 
 if [ -e "$JKS" ]; then
-  echo "Keystore sudah ada di: $JKS" >&2
-  echo "Tidak ditimpa. Kunci baru berarti aplikasi tidak bisa diperbarui dari kunci lama." >&2
-  echo "Pindahkan/hapus manual hanya jika Anda benar-benar yakin." >&2
+  echo "A keystore already exists at: $JKS" >&2
+  echo "Not overwritten. A new key means the app can no longer be updated from the old key." >&2
+  echo "Move or delete it manually only if you are absolutely sure." >&2
   exit 1
 fi
 
@@ -30,9 +30,9 @@ umask 077
 mkdir -p "$DIR"
 chmod 700 "$DIR"
 
-# Sandi acak 28 karakter. PKCS12 memakai satu sandi yang sama untuk keystore dan kunci.
+# Random 28-character password. PKCS12 uses one password for both the keystore and the key.
 PASS="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 28)"
-if [ "${#PASS}" -lt 28 ]; then echo "Gagal membuat sandi acak." >&2; exit 1; fi
+if [ "${#PASS}" -lt 28 ]; then echo "Could not generate a random password." >&2; exit 1; fi
 
 keytool -genkeypair \
   -keystore "$JKS" -storetype PKCS12 \
@@ -51,7 +51,7 @@ KEYSTORE_PASSWORD=$PASS
 KEY_PASSWORD=$PASS
 CRED
 
-# Untuk build lokal (JStudio/Termux): salin ke root repo sebagai keystore.properties (sudah di .gitignore).
+# For local builds (JStudio/Termux): copy to the repo root as keystore.properties (already in .gitignore).
 cat > "$DIR/keystore.properties" <<PROPS
 storeFile=$JKS
 storePassword=$PASS
@@ -60,7 +60,7 @@ keyPassword=$PASS
 PROPS
 
 echo
-echo "== Sidik jari sertifikat (catat; dipakai untuk memverifikasi APK) =="
+echo "== Certificate fingerprint (write it down; used to verify the APK) =="
 keytool -list -v -keystore "$JKS" -storepass "$PASS" 2>/dev/null | grep -E "SHA256:|Alias name|Valid from" || true
 
 echo
@@ -69,20 +69,20 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   printf '%s' "$PASS" | gh secret set KEYSTORE_PASSWORD --repo "$REPO"
   printf '%s' "$ALIAS" | gh secret set KEY_ALIAS --repo "$REPO"
   printf '%s' "$PASS" | gh secret set KEY_PASSWORD --repo "$REPO"
-  echo "Empat secret sudah dikirim ke $REPO."
+  echo "Four secrets were uploaded to $REPO."
 else
-  echo "gh belum terpasang/login, jadi secret belum dikirim."
-  echo "Tambahkan manual di GitHub: $REPO > Settings > Secrets and variables > Actions > New repository secret"
-  echo "  KEYSTORE_BASE64    = isi berkas $B64_FILE"
-  echo "  KEYSTORE_PASSWORD  = (lihat $DIR/credentials.txt)"
+  echo "gh is not installed or not logged in, so the secrets were not uploaded."
+  echo "Add them manually on GitHub: $REPO > Settings > Secrets and variables > Actions > New repository secret"
+  echo "  KEYSTORE_BASE64    = contents of $B64_FILE"
+  echo "  KEYSTORE_PASSWORD  = (see $DIR/credentials.txt)"
   echo "  KEY_ALIAS          = $ALIAS"
-  echo "  KEY_PASSWORD       = (sama dengan KEYSTORE_PASSWORD)"
+  echo "  KEY_PASSWORD       = (same as KEYSTORE_PASSWORD)"
 fi
 
 echo
-echo "================ PENTING ================"
-echo "1. CADANGKAN folder ini di minimal DUA tempat aman (mis. pengelola sandi + penyimpanan offline):"
+echo "================ IMPORTANT ================"
+echo "1. BACK UP this folder in at least TWO safe places (e.g. a password manager + offline storage):"
 echo "     $DIR"
-echo "   Kehilangan keystore atau sandi = aplikasi tidak bisa diperbarui lagi dengan identitas yang sama."
-echo "2. JANGAN commit, bagikan, atau tempel isi folder itu di chat/issue."
-echo "3. GitHub Secrets tidak bisa dibaca kembali, jadi cadangan ini satu-satunya salinan Anda."
+echo "   Losing the keystore or its password = the app can never be updated with the same identity again."
+echo "2. Do NOT commit, share, or paste the contents of that folder into a chat or issue."
+echo "3. GitHub Secrets cannot be read back, so this backup is your only copy."

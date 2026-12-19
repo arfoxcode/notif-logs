@@ -1,60 +1,64 @@
-# Panduan rilis Notif Logs
+# Notif Logs release guide
 
-## 1. Sekali saja: buat keystore rilis
+**English** · [Bahasa Indonesia](RELEASING.id.md)
 
-Keystore (kunci tanda tangan) menentukan identitas aplikasi **selamanya**. APK yang ditandatangani kunci berbeda
-tidak bisa menimpa APK lama; pengguna harus uninstall dan datanya hilang. Karena itu kunci dibuat di perangkat Anda,
-bukan di chat atau CI.
+## 1. One time only: create the release keystore
 
-Di Termux:
+The keystore (signing key) defines the app's identity **forever**. An APK signed with a different key cannot update an
+older one: users have to uninstall, and their data is lost. That is why the key is created on your own device, not in a
+chat session or in CI.
+
+In Termux:
 
 ```bash
-pkg install openjdk-17 coreutils      # keytool dan base64
-pkg install gh && gh auth login       # opsional, agar secret terkirim otomatis
+pkg install openjdk-17 coreutils      # keytool and base64
+pkg install gh && gh auth login       # optional, uploads the secrets for you
 bash scripts/create-keystore.sh
 ```
 
-Skrip membuat `~/notif-logs-keystore/` berisi keystore, sandi acak, dan `keystore.properties`, lalu (bila `gh` siap)
-mengirim empat secret ke repo: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-Tanpa `gh`, skrip menunjukkan cara menambahkannya manual di Settings > Secrets and variables > Actions.
+The script creates `~/notif-logs-keystore/` containing the keystore, a random password, and a `keystore.properties` file.
+If `gh` is ready it then uploads four secrets to the repository: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
+and `KEY_PASSWORD`. Without `gh` it tells you how to add them manually under
+Settings > Secrets and variables > Actions.
 
-**Cadangkan folder itu di minimal dua tempat aman.** GitHub Secrets tidak bisa dibaca kembali, jadi cadangan Anda
-adalah satu-satunya salinan. Jangan commit atau tempel isinya di mana pun.
+**Back that folder up in at least two safe places.** GitHub Secrets cannot be read back, so your backup is the only
+copy. Never commit it or paste its contents anywhere.
 
-## 2. Menerbitkan versi baru
+## 2. Publishing a new version
 
-1. Naikkan `versionCode` dan `versionName` di `app/build.gradle`.
-2. Perbarui changelog di `README.md`, `fastlane/metadata/android/*/changelogs/<versionCode>.txt` (maks. 500 byte),
-   dan `metadata/com.arfoxcode.notiflogs.yml`.
-3. Buka PR; workflow **Build Check** memeriksa kompilasi dan jalur penandatanganan (dengan kunci sekali pakai).
-4. Setelah merge, terbitkan GitHub Release dengan tag `vX.Y.Z`. Workflow **Android Release Build** membangun APK
-   yang ditandatangani dan mengunggahnya ke rilis. Sidik jari sertifikat tampil di ringkasan job.
+1. Raise `versionCode` and `versionName` in `app/build.gradle`.
+2. Update the changelog in `README.md` and `README.id.md`, the F-Droid changelog in
+   `fastlane/metadata/android/*/changelogs/<versionCode>.txt` (500 bytes max), and `metadata/com.arfoxcode.notiflogs.yml`.
+3. Open a PR. The **Build Check** workflow verifies that it compiles and that the release signing path works
+   (with a throwaway key).
+4. After merging, publish a GitHub Release with the tag `vX.Y.Z`. The **Android Release Build** workflow builds the signed
+   APK and uploads it to the release. The certificate fingerprint appears in the job summary.
 
-Bila secret belum diatur, workflow tetap berjalan tetapi menghasilkan APK **debug** dengan peringatan.
+If the secrets are not set the workflow still runs, but it produces a **debug** APK and prints a warning.
 
-## 3. Build rilis lokal (JStudio/Termux)
+## 3. Local release build (JStudio/Termux)
 
-Salin `~/notif-logs-keystore/keystore.properties` ke root repo (berkas ini sudah ada di `.gitignore`), lalu:
+Copy `~/notif-logs-keystore/keystore.properties` to the repository root (it is already in `.gitignore`), then run:
 
 ```bash
 ./gradlew assembleRelease
 ```
 
-Tanpa `keystore.properties` dan tanpa variabel lingkungan, hasilnya APK **tanpa tanda tangan**
-(`app-release-unsigned.apk`). Itu perilaku yang diharapkan F-Droid.
+Without `keystore.properties` and without the environment variables the result is an **unsigned** APK
+(`app-release-unsigned.apk`). This is what F-Droid expects.
 
-## 4. Peralihan dari rilis debug (v2.7.0)
+## 4. Moving on from the debug release (v2.7.0)
 
-APK v2.7.0 ditandatangani kunci debug acak. Rilis pertama yang memakai keystore tetap tidak bisa memperbarui v2.7.0:
-pengguna harus uninstall lalu memasang ulang. Makin cepat peralihan ini dilakukan, makin sedikit yang terdampak.
-Setelah itu, semua rilis berikutnya bisa saling memperbarui.
+The v2.7.0 APK is signed with a random debug key. The first release signed with the permanent keystore cannot update it:
+users must uninstall and reinstall. The sooner the switch happens, the fewer people are affected. After that, every
+later release can update the previous one.
 
-## 5. F-Droid dan GitHub
+## 5. F-Droid and GitHub
 
-F-Droid menandatangani aplikasi dengan kuncinya sendiri, sehingga APK F-Droid dan APK GitHub tidak bisa saling
-memperbarui. Pilih satu saluran per perangkat, kecuali nanti memakai reproducible build.
+F-Droid signs apps with its own key, so an F-Droid APK and a GitHub APK cannot update each other. Pick one channel per
+device, unless you later adopt reproducible builds.
 
-## 6. Bila kunci bocor atau hilang
+## 6. If the key is leaked or lost
 
-Kunci yang hilang tidak bisa dipulihkan; satu-satunya jalan adalah ID paket baru. Kunci yang bocor: segera hapus
-secret di GitHub dan umumkan. Karena itu cadangan dan kerahasiaan sama pentingnya.
+A lost key cannot be recovered; the only way forward is a new package ID. For a leaked key, delete the secrets on GitHub
+immediately and announce it. Backups and secrecy are equally important.
