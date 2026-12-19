@@ -5,6 +5,16 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// Penandatanganan rilis: nilai dibaca dari keystore.properties (build lokal, tidak di-commit) atau dari
+// variabel lingkungan (CI). Tanpa keduanya, assembleRelease menghasilkan APK TANPA tanda tangan, yang
+// memang cara F-Droid membangun (F-Droid menandatangani sendiri).
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def signingValue = { String prop, String env -> keystoreProps.getProperty(prop) ?: System.getenv(env) }
+
 android {
     namespace 'com.arfoxcode.notiflogs'
     compileSdk 34
@@ -15,6 +25,28 @@ android {
         targetSdk 34
         versionCode 43
         versionName '2.7'
+    }
+
+    signingConfigs {
+        release {
+            def storePath = signingValue('storeFile', 'KEYSTORE_PATH')
+            if (storePath) {
+                storeFile rootProject.file(storePath)
+                storePassword signingValue('storePassword', 'KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8 sengaja belum diaktifkan: belum diuji di perangkat. Aktifkan terpisah setelah diuji.
+            minifyEnabled false
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
+        }
     }
 
     // Jangan pakai jvmToolchain(17) di JStudio/Android ARM.

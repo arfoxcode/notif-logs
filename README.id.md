@@ -80,6 +80,10 @@ android.nonTransitiveRClass=true
 
 Aplikasi tidak memakai permission INTERNET. Semua data notifikasi disimpan lokal di SQLite.
 
+## Rilis
+
+Lihat [RELEASING.id.md](RELEASING.id.md) untuk cara membuat keystore, mengatur secret, dan menerbitkan versi baru.
+
 ## Lisensi pihak ketiga
 
 Ikon antarmuka berasal dari [Material Symbols](https://github.com/google/material-design-icons) oleh Google, berlisensi Apache License 2.0.
