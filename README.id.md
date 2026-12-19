@@ -1,10 +1,18 @@
-# Notif Logs v2.7
+# Notif Logs v2.7.1
 
 [English](README.md) · **Bahasa Indonesia**
 
 Notif Logs adalah aplikasi Android lokal untuk mencatat dan mengelola notifikasi dalam bentuk thread/chat.
 
 **Bahasa:** aplikasi mengikuti bahasa perangkat (Indonesia atau Inggris; bahasa lain memakai Inggris). Di Android 13 ke atas, bahasa bisa dipilih per aplikasi di Pengaturan sistem > Aplikasi > Notif Logs > Bahasa.
+
+## Perubahan v2.7.1
+
+- Pemulihan listener lebih tangguh: self-heal kini menunda percobaan berikutnya (2, 4, 8, lalu maksimal 15 menit), mematikan lalu menyalakan komponen listener setelah gagal berulang (atau saat Self-heal diketuk), dan hanya mencatat percobaan awal serta pesan pemulihan.
+- Layar utama menampilkan keadaan listener yang sebenarnya, bukan sekadar "akses diberikan", dan memeriksa callback listener serta ikatan sistem, sehingga listener yang berfungsi tidak lagi memicu alarm palsu.
+- Diagnostics menampilkan status callback, ikatan sistem, jumlah percobaan self-heal berturut-turut, dan toggle komponen terakhir.
+- Bahasa Inggris menjadi default; Indonesia dipakai di perangkat berbahasa Indonesia. Thread tanpa judul dan pesan log kini juga mengikuti bahasa, dan Android 13+ bisa memilih bahasa per aplikasi di pengaturan sistem.
+- Memperbaiki tautan kode sumber yang rusak di listing F-Droid.
 
 ## Perubahan v2.7
 

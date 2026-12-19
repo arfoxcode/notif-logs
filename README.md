@@ -1,4 +1,4 @@
-# Notif Logs v2.7
+# Notif Logs v2.7.1
 
 **English** · [Bahasa Indonesia](README.id.md)
 
@@ -10,6 +10,14 @@ No ads, no tracking, no external server.
 
 **Language:** the app follows your device language (English or Indonesian; every other language falls back to English).
 On Android 13 and later you can pick a language per app in system Settings > Apps > Notif Logs > Language.
+
+## What's new in v2.7.1
+
+- More robust listener recovery: the self-heal now backs off (2, 4, 8, then at most 15 minutes), re-toggles the listener component after repeated failures (or when you tap Self-heal), and only logs the first attempts plus a recovery message.
+- The main screen shows the real listener state instead of just "access granted", and checks both the listener callback and the system binding, so a working listener no longer triggers false alarms.
+- Diagnostics shows the callback state, the system binding, consecutive self-heal attempts, and the last component toggle.
+- English is the default language; Indonesian is used on Indonesian devices. Untitled threads and log messages now follow the language too, and Android 13+ can pick a language per app in system settings.
+- Fixed the broken source-code link in the F-Droid listing.
 
 ## What's new in v2.7
 
