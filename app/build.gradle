@@ -13,8 +13,8 @@ android {
         applicationId 'com.arfoxcode.notiflogs'
         minSdk 26
         targetSdk 34
-        versionCode 43
-        versionName '2.7'
+        versionCode 44
+        versionName '2.7.1'
     }
 
     // Jangan pakai jvmToolchain(17) di JStudio/Android ARM.

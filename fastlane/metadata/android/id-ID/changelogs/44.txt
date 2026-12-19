@@ -1,0 +1,3 @@
+Memperbaiki alarm palsu "listener tidak tersambung" dan memperkuat pemulihan: watchdog menunda percobaan, mematikan-menyalakan komponen listener bila perlu, dan layar utama menampilkan status koneksi sebenarnya. Diagnostics menampilkan lebih banyak detail listener.
+
+Bahasa Inggris kini default (Indonesia mengikuti bahasa perangkat; Android 13+ bisa memilih bahasa per aplikasi).
