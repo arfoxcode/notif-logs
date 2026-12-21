@@ -1,0 +1,3 @@
+Menambah bagian "Kesehatan pencatatan" di Diagnostics (notifikasi diterima dibanding tersimpan, keadaan thread database, error database terakhir) agar pencatatan yang berhenti bisa didiagnosis, serta pintasan ke pengaturan autostart dan baterai pabrikan.
+
+Error penulisan log tidak lagi ditelan diam-diam. Kunci tanda tangan sama dengan 2.7.1, jadi memperbarui seperti biasa.
