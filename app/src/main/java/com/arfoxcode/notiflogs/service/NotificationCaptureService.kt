@@ -1,5 +1,6 @@
 package com.arfoxcode.notiflogs.service
 
+import com.arfoxcode.notiflogs.util.CaptureStats
 import android.content.Context
 import android.app.ActivityManager
 import com.arfoxcode.notiflogs.util.Bg
@@ -58,9 +59,11 @@ class NotificationCaptureService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         // Callback ini berjalan di main thread; parsing + cek duplikat + insert dipindah ke thread database.
+        CaptureStats.noteReceived()
         Bg.run {
             runCatching {
                 val inserted = repo.saveFromStatusBarNotification(sbn)
+                if (inserted) CaptureStats.noteSaved()
                 if (inserted) RuntimeLogger.i(this, TAG, L.t("Notif dicatat dari ${sbn.packageName}", "Notification recorded from ${sbn.packageName}"))
             }.onFailure { RuntimeLogger.e(this, TAG, L.t("Gagal mencatat notification dari ${sbn.packageName}", "Failed to record notification from ${sbn.packageName}"), it) }
         }

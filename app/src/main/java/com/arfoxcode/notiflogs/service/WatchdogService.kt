@@ -76,6 +76,14 @@ class WatchdogService : Service() {
             prefs.lastWatchdogTickAt = now
             prefs.lastHeartbeatAt = now
 
+            // Thread database yang macet menghentikan pencatatan DAN log sekaligus; RuntimeLogger tidak bisa melaporkannya
+            // (ia sendiri memakai thread itu), jadi simpan langsung ke prefs agar terlihat di Diagnostics.
+            val bg = Bg.health()
+            if (bg.runningForMs > 60_000L && now - prefs.lastBgStallAt > 5L * 60_000L) {
+                prefs.lastBgStallAt = now
+                android.util.Log.e(TAG, "Database thread has been busy for ${bg.runningForMs / 1000}s (queue ${bg.queued})")
+            }
+
             val enabled = isNotificationAccessEnabled(this)
             if (!enabled) {
                 RuntimeLogger.w(this, TAG, L.t("Akses notification listener belum aktif", "Notification listener access is not enabled"))

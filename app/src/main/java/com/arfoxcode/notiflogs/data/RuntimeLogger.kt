@@ -1,5 +1,6 @@
 package com.arfoxcode.notiflogs.data
 
+import com.arfoxcode.notiflogs.util.CaptureStats
 import android.content.ContentValues
 import android.content.Context
 import android.util.Log
@@ -42,6 +43,10 @@ object RuntimeLogger {
                     "id NOT IN (SELECT id FROM runtime_logs ORDER BY time DESC LIMIT 500)",
                     null
                 )
+            }.onFailure {
+                // Dulu error di sini ditelan diam-diam sehingga log menghilang tanpa jejak.
+                Log.e("RuntimeLogger", "Failed to write runtime log", it)
+                CaptureStats.noteLogError(it)
             }
         }
     }
