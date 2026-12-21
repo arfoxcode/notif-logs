@@ -1,10 +1,18 @@
-# Notif Logs v2.7.1
+# Notif Logs v2.7.2
 
 [English](README.md) · **Bahasa Indonesia**
 
 Notif Logs adalah aplikasi Android lokal untuk mencatat dan mengelola notifikasi dalam bentuk thread/chat.
 
 **Bahasa:** aplikasi mengikuti bahasa perangkat (Indonesia atau Inggris; bahasa lain memakai Inggris). Di Android 13 ke atas, bahasa bisa dipilih per aplikasi di Pengaturan sistem > Aplikasi > Notif Logs > Bahasa.
+
+## Perubahan v2.7.2
+
+- Diagnostics punya bagian baru "Kesehatan pencatatan" yang tampil seketika tanpa menunggu database: notifikasi yang diterima listener dibanding yang tersimpan, kapan proses aplikasi dimulai, keadaan thread database (siaga atau sibuk, panjang antrean), error database terakhir, dan pabrikan perangkat.
+- Error saat menulis log runtime tidak lagi ditelan diam-diam; disimpan untuk Diagnostics dan Logcat.
+- Watchdog mencatat bila thread database sibuk lebih dari 60 detik.
+- Diagnostics punya pintasan ke layar autostart / baterai pabrikan (Xiaomi, Huawei, Oppo, Vivo), dengan cadangan ke halaman detail aplikasi. Banyak ponsel mematikan aplikasi latar belakang walau pengecualian optimasi baterai Android sudah diberikan.
+- Rilis ini ditandatangani dengan kunci yang sama seperti v2.7.1, sehingga bisa memperbarui v2.7.1 seperti biasa.
 
 ## Perubahan v2.7.1
 

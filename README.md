@@ -1,4 +1,4 @@
-# Notif Logs v2.7.1
+# Notif Logs v2.7.2
 
 **English** · [Bahasa Indonesia](README.id.md)
 
@@ -10,6 +10,14 @@ No ads, no tracking, no external server.
 
 **Language:** the app follows your device language (English or Indonesian; every other language falls back to English).
 On Android 13 and later you can pick a language per app in system Settings > Apps > Notif Logs > Language.
+
+## What's new in v2.7.2
+
+- Diagnostics has a new "Capture health" section that appears immediately, without waiting for the database: notifications received by the listener vs saved, when the app process started, the state of the database thread (idle or busy, queue length), the last database error, and the device manufacturer.
+- Runtime log write errors are no longer swallowed silently; they are kept for Diagnostics and Logcat.
+- The watchdog records when the database thread has been busy for more than 60 seconds.
+- Diagnostics has a shortcut to the manufacturer's autostart / battery screen (Xiaomi, Huawei, Oppo, Vivo), with a fallback to the app details page. Many phones kill background apps even when Android's battery optimization exemption is granted.
+- This release is signed with the same key as v2.7.1, so it updates v2.7.1 normally.
 
 ## What's new in v2.7.1
 
