@@ -57,7 +57,47 @@ class DiagnosticsActivity : Activity() {
         setContentView(scroll)
     }
 
+    private fun diagnosticsHeader(): LinearLayout = screenHeader(
+        title = "Diagnostics",
+        subtitle = L.t("Listener, baterai, watchdog, dan riwayat capture", "Listener, battery, watchdog, and capture history"),
+        infoTitle = "Diagnostics",
+        infoMessage = L.t("Memeriksa listener, battery, watchdog, heartbeat, riwayat capture, dan konfigurasi aktif.", "Checks listener, battery, watchdog, heartbeat, capture history, and active configuration."),
+        onBack = { finish() },
+        trailing = iconButton(R.drawable.ic_refresh, AppColors.accentDark, AppColors.chipAccent, 40, false) { render() }
+    )
+
+    /** Kesehatan pencatatan. Hanya memakai data di memori, jadi tampil segera walau thread database macet. */
+    private fun healthSection(): LinearLayout {
+        val bg = Bg.health()
+        val noneText = "-"
+        val dbThread = if (bg.runningForMs > 0L) L.t("sibuk ${bg.runningForMs / 1000} dtk", "busy ${bg.runningForMs / 1000}s") else L.t("siaga", "idle")
+        val lastErr = Bg.health().lastError ?: CaptureStats.lastLogError ?: noneText
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(titleRow(
+                L.t("Kesehatan pencatatan", "Capture health"),
+                L.t("Kesehatan pencatatan", "Capture health"),
+                L.t("Data langsung dari memori sejak proses aplikasi dimulai. Bila \"diterima\" naik tetapi \"tersimpan\" tidak, notifikasi masuk tetapi dilewati. Bila keduanya tidak naik, listener tidak menerima notifikasi.", "Live data from memory since the app process started. If \"received\" grows but \"saved\" does not, notifications arrive but are skipped. If neither grows, the listener is not receiving notifications.")
+            ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(10) })
+            addView(detailCard(listOf(
+                L.t("Proses dimulai", "Process started") to TimeText.full(CaptureStats.processStartedAt()),
+                L.t("Diterima listener", "Received by listener") to "${CaptureStats.received}",
+                L.t("Terakhir diterima", "Last received") to TimeText.full(CaptureStats.lastReceivedAt),
+                L.t("Tersimpan", "Saved") to "${CaptureStats.saved}",
+                L.t("Thread database", "Database thread") to "$dbThread · ${L.t("antrean", "queue")} ${bg.queued} · ${L.t("selesai", "done")} ${bg.completed}",
+                L.t("Thread database macet terakhir", "Last database thread stall") to TimeText.full(prefs.lastBgStallAt),
+                L.t("Error database terakhir", "Last database error") to lastErr,
+                L.t("Pabrikan perangkat", "Device manufacturer") to android.os.Build.MANUFACTURER
+            )), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        }
+    }
+
     private fun render() {
+        // Tampilkan bagian yang tidak butuh database dulu, supaya layar ini berguna walau thread database macet.
+        root.removeAllViews()
+        root.addView(diagnosticsHeader(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+        root.addView(healthSection())
+        root.addView(bodyText(L.t("Memuat data diagnostik…", "Loading diagnostic data…")))
         val listenerEnabled = WatchdogService.isNotificationAccessEnabled(this)
         val batteryExempt = isIgnoringBatteryOptimizations()
         infoLoader.load({ repo.getDiagnosticInfo(listenerEnabled, batteryExempt) }) { showInfo(it) }
@@ -66,19 +106,10 @@ class DiagnosticsActivity : Activity() {
     private fun showInfo(info: DiagnosticInfo) {
         root.removeAllViews()
 
-        root.addView(
-            screenHeader(
-                title = "Diagnostics",
-                subtitle = L.t("Listener, baterai, watchdog, dan riwayat capture", "Listener, battery, watchdog, and capture history"),
-                infoTitle = "Diagnostics",
-                infoMessage = L.t("Memeriksa listener, battery, watchdog, heartbeat, riwayat capture, dan konfigurasi aktif.", "Checks listener, battery, watchdog, heartbeat, capture history, and active configuration."),
-                onBack = { finish() },
-                trailing = iconButton(R.drawable.ic_refresh, AppColors.accentDark, AppColors.chipAccent, 40, false) { render() }
-            ),
-            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }
-        )
+        root.addView(diagnosticsHeader(), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         root.addView(statusCard(info), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        root.addView(healthSection())
         root.addView(titleRow(
             L.t("Riwayat capture", "Capture history"),
             L.t("Riwayat capture", "Capture history"),
@@ -129,6 +160,10 @@ class DiagnosticsActivity : Activity() {
             startActivity(Intent(this, LogsActivity::class.java))
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
         root.addView(actions)
+        root.addView(
+            secondaryButton(L.t("Autostart dan baterai pabrikan", "Autostart and manufacturer battery settings"), R.drawable.ic_battery_charging_full) { OemSettings.open(this) },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+        )
     }
 
     private fun statusCard(info: DiagnosticInfo): LinearLayout {

@@ -129,6 +129,11 @@ class AppPrefs(context: Context) {
         get() = prefs.getLong(KEY_LAST_SELF_HEAL_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_SELF_HEAL_AT, value).apply()
 
+    /** Terakhir kali watchdog melihat thread database menjalankan satu tugas lebih dari 60 detik. */
+    var lastBgStallAt: Long
+        get() = prefs.getLong(KEY_LAST_BG_STALL_AT, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_BG_STALL_AT, value).apply()
+
     /** Waktu terakhir komponen listener dimatikan lalu dinyalakan oleh self-heal (maksimal tiap 15 menit). */
     var lastComponentToggleAt: Long
         get() = prefs.getLong(KEY_LAST_COMPONENT_TOGGLE_AT, 0L)
@@ -208,6 +213,7 @@ class AppPrefs(context: Context) {
         private const val KEY_LAST_HEARTBEAT_AT = "last_heartbeat_at"
         private const val KEY_LAST_SELF_HEAL_AT = "last_self_heal_at"
         private const val KEY_LAST_COMPONENT_TOGGLE_AT = "last_component_toggle_at"
+        private const val KEY_LAST_BG_STALL_AT = "last_bg_stall_at"
         private const val KEY_LAST_SERVICE_START_FAILURE_AT = "last_service_start_failure_at"
         private const val KEY_LAST_SERVICE_START_FAILURE_REASON = "last_service_start_failure_reason"
     }
